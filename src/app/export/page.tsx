@@ -140,7 +140,7 @@ export default function ExportPage() {
         <div className="pane">
           <div className="pane-hdr">
             <div>
-              <div className="pane-kicker">04 // CLIENT RESPONSE (MCQ + WRITTEN)</div>
+              <div className="pane-kicker">STEP 04 // CLIENT REPLY</div>
               <div className="pane-title">Answer via MCQ or Written Message</div>
             </div>
           </div>

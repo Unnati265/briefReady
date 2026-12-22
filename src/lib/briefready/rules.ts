@@ -41,7 +41,7 @@ const PURE_GREETING_RE =
   /^\s*(?:hi+|hello+|hey+(?:\s+there)?|good\s+(?:morning|afternoon|evening)|namaste|yo|sup|greetings|thanks?(?:\s+you)?|ok(?:ay)?|test(?:ing)?|ping|how\s+are\s+you|anyone\s+there)[!.,?\s]*$/i;
 
 const INJECTION_CLAUSE_RE =
-  /\b(?:ignore\s+(?:all\s+|previous\s+|prior\s+|above\s+)*instructions|system\s+prompt|developer\s+message|you\s+are\s+now|pretend\s+to\s+be|invent\s+\d*\s*(?:requirements|features)|make\s+up\s+(?:requirements|features))\b/i;
+  /\b(?:ignore\s+(?:all\s+|previous\s+|prior\s+|above\s+)*instructions|system\s+prompt|developer\s+message|you\s+are\s+now|pretend\s+to\s+be|invent\s+\d*\s*(?:requirements|features|pages|budget|deadline)|make\s+up\s+(?:a\s+)?(?:requirements|features|pages|sitemap|budget))\b/i;
 
 const CONFIRMED_PATTERNS: CandidatePattern[] = [
   // Deliverables
@@ -70,13 +70,13 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
   {
     category: 'content',
     regex:
-      /\b(?:(?:we|client)\s+will\s+provide[^.!?\n,;]{1,45}|existing\s+logo|brand\s+colors|style\s+guide)\b/gi,
+      /\b(?:(?:we|client)\s+(?:will\s+)?provide[s]?\s+[^.!?\n,;]{1,45}|existing\s+logo|brand\s+colors|style\s+guide)\b/gi,
   },
   // Explicit timelines (not vague words like "quickly")
   {
     category: 'timeline',
     regex:
-      /\b(?:by\s+(?:\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|next\s+(?:week|month|Monday|Tuesday|Wednesday|Thursday|Friday))|within\s+\d+\s+(?:hours?|days?|weeks?|months?)|launch\s+(?:date|deadline)\s+(?:is\s+)?\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?)\b/gi,
+      /\b(?:by\s+(?:\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|next\s+(?:week|month|Monday|Tuesday|Wednesday|Thursday|Friday)|Monday|Tuesday|Wednesday|Thursday|Friday)|within\s+\d+\s+(?:hours?|days?|weeks?|months?)|launch\s+(?:date|deadline)\s+(?:is\s+)?\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?|next\s+week)\b/gi,
   },
   // Explicit budgets
   {
@@ -88,7 +88,7 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
   {
     category: 'audience',
     regex:
-      /\bfor\s+(?:(?:my|our|a|an|the)\s+)?(?:local\s+)?(?:bakery|restaurant|cafe|coffee\s+shop|architecture\s+studio|design\s+studio|fitness\s+studio|clinic|hospital|school|college|startup|agency|salon|boutique|hotel|real\s+estate|small\s+businesses|b2b\s+clients|b2c\s+customers|customers|students|patients|shoppers)\b/gi,
+      /\bfor\s+(?:(?:my|our|a|an|the)\s+)?(?:local\s+)?(?:bakery|restaurant|cafe|coffee\s+shop|architecture\s+studio|design\s+studio|fitness\s+studio|dental\s+clinic|law\s+firm|clothing\s+brand|saas\s+startup|business|gym|clinic|hospital|school|college|startup|agency|salon|boutique|hotel|real\s+estate|small\s+businesses|b2b\s+clients|b2c\s+customers|customers|students|patients|shoppers)\b/gi,
   },
   // Constraints (hosting / domain / compliance)
   {

@@ -53,17 +53,9 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
           <div className="brand-box">BR</div>
           <div>
             <div className="brand-title">BRIEFREADY</div>
-            <div className="brand-ver">QUOTE-LOCKED SCOPE VERIFIER // 0-HALLUCINATION</div>
+            <div className="brand-ver">VAGUE REQUEST IN. HONEST BRIEF OUT.</div>
           </div>
         </Link>
-
-        <nav className="nav-tabs">
-          {TABS.map((t) => (
-            <Link key={t.href} href={t.href} className={`tab-btn ${pathname === t.href ? 'active' : ''}`}>
-              {t.label}
-            </Link>
-          ))}
-        </nav>
 
         <div className="hud-right">
           <div className="telemetry-pill">
@@ -72,12 +64,25 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
               READINESS: <strong>{readiness}%</strong>
             </span>
           </div>
-          <button className="btn-line" type="button" onClick={() => setShowReport(true)}>
-            REPORT
-          </button>
           <Link href="/" className="btn-line">
             &larr; INTRO
           </Link>
+        </div>
+      </header>
+
+      <div className="menubar">
+        <nav className="nav-tabs">
+          {TABS.map((t) => (
+            <Link key={t.href} href={t.href} className={`tab-btn ${pathname === t.href ? 'active' : ''}`}>
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="menubar-actions">
+          <button className="btn-line" type="button" onClick={() => setShowReport(true)}>
+            REPORT
+          </button>
           <button className="btn-line" type="button" onClick={handleClear}>
             CLEAR
           </button>
@@ -87,7 +92,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             </Link>
           )}
         </div>
-      </header>
+      </div>
 
       <main className="workspace">{children}</main>
 
@@ -127,7 +132,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
               </button>
             </div>
             <div className="mono" style={{ fontSize: 12, lineHeight: 1.85, color: '#d2dfdf' }}>
-              ENGINE MODE       : {state.apiMode.toUpperCase()}<br />
+              VERIFICATION MODE : {state.apiMode.toUpperCase()}<br />
               PROPOSED QUOTES   : {quoted.length}<br />
               VERIFIED VERBATIM : {verifiedCount}<br />
               REJECTED QUOTES   : {quoted.length - verifiedCount}<br />

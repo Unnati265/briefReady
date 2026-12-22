@@ -46,7 +46,7 @@ export default function BriefPage() {
         <div className="pane">
           <div className="pane-hdr">
             <div>
-              <div className="pane-kicker">03 // LIVING BRIEF</div>
+              <div className="pane-kicker">STEP 03 // PROJECT BRIEF</div>
               <div className="pane-title">Editable Scope (Provenance-Tagged)</div>
             </div>
           </div>

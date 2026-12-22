@@ -58,13 +58,13 @@ export function computeReadiness(items: UIItem[]): number {
 
 export function loadState(): BriefReadyState {
   if (typeof window === 'undefined') {
-    return { raw: PRESETS[0], items: [], briefLines: [], questions: [], alarms: [], apiMode: 'rules_fallback' };
+    return { raw: '', items: [], briefLines: [], questions: [], alarms: [], apiMode: 'ready' };
   }
   try {
     const rawJson = sessionStorage.getItem(STORAGE_KEY);
     if (rawJson) return JSON.parse(rawJson) as BriefReadyState;
   } catch {}
-  return { raw: PRESETS[0], items: [], briefLines: [], questions: [], alarms: [], apiMode: 'rules_fallback' };
+  return { raw: '', items: [], briefLines: [], questions: [], alarms: [], apiMode: 'ready' };
 }
 
 export function saveState(st: BriefReadyState): void {
@@ -163,7 +163,7 @@ export async function analyzeViaBackend(rawText: string): Promise<BriefReadyStat
     briefLines,
     questions,
     alarms,
-    apiMode: `BACKEND: ${data.mode}${data.fallbackReason ? ' (' + data.fallbackReason + ')' : ''}`,
+    apiMode: data.mode === 'llm' ? 'AI + Quote Check' : 'Rule Engine + Quote Check',
   };
   saveState(next);
   return next;

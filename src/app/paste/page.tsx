@@ -54,11 +54,11 @@ export default function PastePage() {
         <div className="pane">
           <div className="pane-hdr">
             <div>
-              <div className="pane-kicker">01 // INTAKE STREAM</div>
+              <div className="pane-kicker">STEP 01 // CLIENT MESSAGE</div>
               <div className="pane-title">Paste Client WhatsApp or Email Request</div>
             </div>
             <span className="mono" style={{ fontSize: 10, color: 'var(--green)' }}>
-              STATELESS // NO LOGIN
+              PRIVATE // NO SIGN-UP
             </span>
           </div>
 
@@ -91,11 +91,11 @@ export default function PastePage() {
         <div className="pane">
           <div className="pane-hdr">
             <div>
-              <div className="pane-kicker">PRIVACY PRE-PROCESSOR</div>
-              <div className="pane-title">Client-Side PII Masking</div>
+              <div className="pane-kicker">PRIVACY CHECK</div>
+              <div className="pane-title">Personal Info Masked Automatically</div>
             </div>
             <span className="mono" style={{ fontSize: 10, color: 'var(--amber)' }}>
-              LOCAL REGEX
+              AUTO-MASKED
             </span>
           </div>
 

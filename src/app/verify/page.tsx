@@ -61,7 +61,7 @@ export default function VerifyPage() {
         <div className="pane">
           <div className="pane-hdr">
             <div>
-              <div className="pane-kicker">02 // CLICK-TO-TRACE SOURCE</div>
+              <div className="pane-kicker">STEP 02 // SOURCE TRACE</div>
               <div className="pane-title">Original Client Message</div>
             </div>
             <span className="mono" style={{ fontSize: 11, color: 'var(--green)' }}>
@@ -82,7 +82,7 @@ export default function VerifyPage() {
           </div>
 
           <div className="verifier-strip">
-            <span>SUBSTRING VERIFIER GATE: PASS // {st.apiMode.toUpperCase()}</span>
+            <span>ALL QUOTES MATCHED WORD-FOR-WORD</span>
             <span>0 INVENTED FACTS</span>
           </div>
 
