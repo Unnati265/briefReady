@@ -14,10 +14,10 @@ interface Props {
 }
 
 const TABS = [
-  { href: '/paste', label: '01 // PASTE & PII' },
-  { href: '/verify', label: '02 // VERIFY & TRACE' },
-  { href: '/brief', label: '03 // BRIEF & Qs' },
-  { href: '/export', label: '04 // REPLY & EXPORT' },
+  { href: '/paste', num: '1', label: 'Paste & PII' },
+  { href: '/verify', num: '2', label: 'Verify & Trace' },
+  { href: '/brief', num: '3', label: 'Brief & Qs' },
+  { href: '/export', num: '4', label: 'Reply & Export' },
 ];
 
 export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'NEXT STEP →', children }: Props) {
@@ -66,11 +66,19 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
 
       <div className="menubar">
         <nav className="nav-tabs">
-          {TABS.map((t) => (
-            <Link key={t.href} href={t.href} className={`tab-btn ${pathname === t.href ? 'active' : ''}`}>
-              {t.label}
-            </Link>
-          ))}
+          {TABS.map((t, idx) => {
+            const isActive = pathname === t.href;
+            const activeIdx = TABS.findIndex((x) => x.href === pathname);
+            const isDone = activeIdx > idx;
+            return (
+              <Link key={t.href} href={t.href} className={`tab-btn ${isActive ? 'active' : ''}`}>
+                <span className={`step-badge ${isActive ? 'on' : isDone ? 'done' : ''}`}>
+                  {isDone ? '✓' : t.num}
+                </span>
+                <span>{t.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="menubar-actions">

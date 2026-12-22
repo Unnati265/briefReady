@@ -74,10 +74,16 @@ export default function PastePage() {
               01: Vague Bakery
             </button>
             <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[1])}>
-              02: Scope Creep + Contradiction
+              02: Scope Creep
             </button>
             <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[2])}>
               03: Detailed Studio
+            </button>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[3])}>
+              04: 2D Game
+            </button>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[4])}>
+              05: AI Chatbot
             </button>
           </div>
 

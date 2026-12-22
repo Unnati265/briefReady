@@ -48,12 +48,13 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
   {
     category: 'deliverable',
     regex:
-      /\b(?:e-?commerce\s+store(?:front)?|online\s+store|landing\s+page|portfolio\s+website|web\s+portal|web\s+app(?:lication)?|mobile\s+app|ios\s+app|android\s+app|brand\s+identity|website|web\s+site|site|logo|dashboard|brochure|storefront)\b/gi,
+      /\b(?:e-?commerce\s+store(?:front)?|online\s+store|landing\s+page|portfolio\s+website|web\s+portal|web\s+app(?:lication)?|mobile\s+app|ios\s+app|android\s+app|brand\s+identity|2d\s+game|3d\s+game|puzzle\s+game|game|promo\s+video|youtube\s+video|video|reels?|animation|chatbot|whatsapp\s+bot|ai\s+agent|automation|website|web\s+site|site|app|logo|dashboard|brochure|storefront)\b/gi,
   },
-  // Explicit page count / design scope
+  // Explicit page count / design scope (supports both digits like "2 pages" and words like "two pages")
   {
     category: 'design',
-    regex: /\b(?:\d+\s*[- ]pages?|single[- ]page|one[- ]page|dark\s+mode|light\s+mode)\b/gi,
+    regex:
+      /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*[- ]pages?|single[- ]page|dark\s+mode|light\s+mode)\b/gi,
   },
   // Explicit features
   {
@@ -64,7 +65,7 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
   // Platforms
   {
     category: 'platform',
-    regex: /\b(?:WordPress|Shopify|Next\.js|React\s+Native|React|Flutter|Webflow|Wix|Squarespace|iOS|Android)\b/gi,
+    regex: /\b(?:WordPress|Shopify|Next\.js|React\s+Native|React|Flutter|Webflow|Wix|Squarespace|Unity|Unreal|Godot|Roblox|Steam|WebGL|WhatsApp|Telegram|Slack|iOS|Android|PC)\b/gi,
   },
   // Content ownership / brand assets
   {

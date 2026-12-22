@@ -7,7 +7,14 @@ import type {
   UnclearItem,
 } from './schemas';
 
-export type ProjectType = 'website' | 'mobile_app' | 'logo_design' | 'general';
+export type ProjectType =
+  | 'website'
+  | 'mobile_app'
+  | 'logo_design'
+  | 'game_dev'
+  | 'video_edit'
+  | 'ai_automation'
+  | 'general';
 
 export interface ChecklistField {
   field: string;
@@ -58,7 +65,7 @@ export const WEBSITE_CHECKLIST: ChecklistField[] = [
       { key: 'C', text: '6 or more pages' },
     ],
     detectionPatterns: [
-      /\b(\d+[- ]pages?|single[- ]page|one[- ]page|sitemap|home|about|pricing|faq|contact page)\b/i,
+      /\b((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*[- ]pages?|single[- ]page|sitemap|home|about|pricing|faq|contact page)\b/i,
     ],
   },
   {
@@ -251,6 +258,150 @@ export const LOGO_DESIGN_CHECKLIST: ChecklistField[] = [
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
 ];
 
+export const GAME_DEV_CHECKLIST: ChecklistField[] = [
+  {
+    field: 'dimension',
+    label: 'Game dimension & art style (2D / 3D)',
+    blocking: 'high',
+    question: 'Should the game be 2D or 3D, and what visual style do you want?',
+    options: [
+      { key: 'A', text: '2D (pixel art, vector, or side-scroller)' },
+      { key: 'B', text: '3D stylized / low-poly' },
+      { key: 'C', text: '3D realistic / high-detail' },
+    ],
+    detectionPatterns: [/\b(2d|3d|pixel art|low[- ]poly|isometric|top[- ]down|side[- ]scroller)\b/i],
+    coveredByCategories: ['design'],
+  },
+  {
+    field: 'game_platforms',
+    label: 'Target gaming platforms (PC / Mobile / Web)',
+    blocking: 'high',
+    question: 'Where should players play the game?',
+    options: [
+      { key: 'A', text: 'Browser / WebGL or Mobile (iOS & Android)' },
+      { key: 'B', text: 'PC (Windows / Steam)' },
+      { key: 'C', text: 'Console / Cross-platform' },
+    ],
+    detectionPatterns: [/\b(pc|steam|webgl|browser|console|ps5|xbox|switch|ios|android)\b/i],
+    coveredByCategories: ['platform'],
+  },
+  {
+    field: 'multiplayer',
+    label: 'Single-player vs. multiplayer',
+    blocking: 'high',
+    question: 'Is this a single-player game or does it need multiplayer / leaderboards?',
+    options: [
+      { key: 'A', text: 'Single-player offline' },
+      { key: 'B', text: 'Single-player + online leaderboards / cloud save' },
+      { key: 'C', text: 'Real-time online multiplayer' },
+    ],
+    detectionPatterns: [/\b(single[- ]player|multiplayer|co-?op|pvp|leaderboard|offline)\b/i],
+  },
+  {
+    field: 'game_assets',
+    label: 'Game art, characters & audio ownership',
+    blocking: 'medium',
+    question: 'Who is providing the sprites, 3D models, animations, and sound effects?',
+    options: [
+      { key: 'A', text: 'Client provides art & audio' },
+      { key: 'B', text: 'Use licensed store assets + light tweaks' },
+      { key: 'C', text: 'Builder creates custom art & SFX' },
+    ],
+    detectionPatterns: [/\b(sprites|3d models|sound effects|sfx|bgm|assets ready)\b/i],
+    coveredByCategories: ['content'],
+  },
+  WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+];
+
+export const VIDEO_EDIT_CHECKLIST: ChecklistField[] = [
+  {
+    field: 'video_format',
+    label: 'Video length & aspect ratio',
+    blocking: 'high',
+    question: 'What is the target length and format of the video?',
+    options: [
+      { key: 'A', text: 'Short-form vertical (Reels / Shorts under 60s)' },
+      { key: 'B', text: 'Medium promo / explainer (1 to 3 mins)' },
+      { key: 'C', text: 'Long-form YouTube / documentary (5 to 15+ mins)' },
+    ],
+    detectionPatterns: [/\b(reel|reels|shorts|vertical|9:16|16:9|\d+\s*(?:sec|min|minute)s?)\b/i],
+  },
+  {
+    field: 'raw_footage',
+    label: 'Raw footage, script & voiceover',
+    blocking: 'high',
+    question: 'Are raw clips, script, and voiceover already recorded?',
+    options: [
+      { key: 'A', text: 'Raw footage & script are ready' },
+      { key: 'B', text: 'Footage ready; need captions & pacing' },
+      { key: 'C', text: 'Need stock footage, script, or voiceover' },
+    ],
+    detectionPatterns: [/\b(raw footage|clips|script|voiceover|b-?roll)\b/i],
+    coveredByCategories: ['content'],
+  },
+  {
+    field: 'motion_style',
+    label: 'Editing & motion graphics level',
+    blocking: 'medium',
+    question: 'What editing style do you want?',
+    options: [
+      { key: 'A', text: 'Clean cuts, color grade & subtitles' },
+      { key: 'B', text: 'Fast-paced with SFX, B-roll & transitions' },
+      { key: 'C', text: 'Custom 2D/3D motion graphics & animations' },
+    ],
+    detectionPatterns: [/\b(subtitles|captions|motion graphics|vfx|3d animation|color grade)\b/i],
+    coveredByCategories: ['design'],
+  },
+  WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+];
+
+export const AI_AUTOMATION_CHECKLIST: ChecklistField[] = [
+  {
+    field: 'ai_channel',
+    label: 'Deployment channel (Web / WhatsApp / CRM)',
+    blocking: 'high',
+    question: 'Where should the AI bot or automation run?',
+    options: [
+      { key: 'A', text: 'Website chat widget' },
+      { key: 'B', text: 'WhatsApp / Telegram / Slack bot' },
+      { key: 'C', text: 'Internal CRM / Google Sheets / API workflow' },
+    ],
+    detectionPatterns: [/\b(whatsapp|telegram|slack|widget|crm|n8n|zapier|make\.com)\b/i],
+    coveredByCategories: ['platform'],
+  },
+  {
+    field: 'knowledge_source',
+    label: 'Data source / knowledge base',
+    blocking: 'high',
+    question: 'What data or documents should the AI use to answer?',
+    options: [
+      { key: 'A', text: 'Static FAQ / PDF documents' },
+      { key: 'B', text: 'Live database / Google Sheets / Notion' },
+      { key: 'C', text: 'Multiple APIs + custom RAG pipeline' },
+    ],
+    detectionPatterns: [/\b(pdf|faq|database|rag|knowledge base|sheets|notion)\b/i],
+  },
+  {
+    field: 'human_handoff',
+    label: 'Guardrails & human handoff',
+    blocking: 'medium',
+    question: 'How should uncertain or sensitive queries be handled?',
+    options: [
+      { key: 'A', text: 'Automated replies only' },
+      { key: 'B', text: 'Escalate to human agent when unsure' },
+      { key: 'C', text: 'Draft only — human approves before sending' },
+    ],
+    detectionPatterns: [/\b(handoff|human|escalate|guardrail|approval)\b/i],
+  },
+  WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+];
+
 export const GENERAL_CHECKLIST: ChecklistField[] = [
   WEBSITE_CHECKLIST.find((f) => f.field === 'goal')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'audience')!,
@@ -265,6 +416,9 @@ export const CHECKLISTS: Record<ProjectType, ChecklistField[]> = {
   website: WEBSITE_CHECKLIST,
   mobile_app: MOBILE_APP_CHECKLIST,
   logo_design: LOGO_DESIGN_CHECKLIST,
+  game_dev: GAME_DEV_CHECKLIST,
+  video_edit: VIDEO_EDIT_CHECKLIST,
+  ai_automation: AI_AUTOMATION_CHECKLIST,
   general: GENERAL_CHECKLIST,
 };
 
@@ -272,10 +426,34 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   website: 'Website',
   mobile_app: 'Mobile App',
   logo_design: 'Logo / Brand Design',
+  game_dev: 'Game Development',
+  video_edit: 'Video / Motion Production',
+  ai_automation: 'AI Bot / Automation',
   general: 'General Project',
 };
 
 export function detectProjectType(text: string): ProjectType {
+  if (
+    /\b(game|2d\s*game|3d\s*game|unity|unreal|godot|multiplayer|platformer|rpg|puzzle\s*game|roblox)\b/i.test(
+      text
+    )
+  ) {
+    return 'game_dev';
+  }
+  if (
+    /\b(video|reel|reels|youtube\s*edit|video\s*editing|promo\s*video|motion\s*graphics|animation|short\s*film)\b/i.test(
+      text
+    )
+  ) {
+    return 'video_edit';
+  }
+  if (
+    /\b(chatbot|chat\s*bot|ai\s*agent|whatsapp\s*bot|telegram\s*bot|automation|workflow|rag\s*bot)\b/i.test(
+      text
+    )
+  ) {
+    return 'ai_automation';
+  }
   if (
     /\b(mobile app|ios app|android app|iphone app|flutter|react native|apk|app store|play store)\b/i.test(
       text

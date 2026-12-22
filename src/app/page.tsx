@@ -1,32 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveState } from '@/lib/briefready/clientStore';
 
 export default function IntroPage() {
   const router = useRouter();
-  const [healthText, setHealthText] = useState('CHECKING SYSTEM...');
-  const [healthColor, setHealthColor] = useState('var(--green)');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.status) {
-          setHealthText('SYSTEM READY');
-          setHealthColor('var(--green)');
-        } else {
-          setHealthText('OFFLINE MODE');
-          setHealthColor('var(--amber)');
-        }
-      })
-      .catch(() => {
-        setHealthText('OFFLINE MODE');
-        setHealthColor('var(--amber)');
-      });
-  }, []);
 
   function handleStart() {
     setLoading(true);
@@ -51,9 +31,6 @@ export default function IntroPage() {
             <div className="brand-ver">HONEST PROJECT BRIEFS</div>
           </div>
         </div>
-        <span className="mono" style={{ fontSize: 11, color: healthColor }}>
-          {healthText}
-        </span>
       </div>
 
       <div className="intro-center">
@@ -89,7 +66,7 @@ export default function IntroPage() {
       </div>
 
       <div className="intro-foot">
-        <span>ZERO INVENTED FACTS // 100% SUBSTRING VERIFIED</span>
+        <span>BRIEFREADY</span>
         <span>CLICK TO START</span>
       </div>
     </div>
