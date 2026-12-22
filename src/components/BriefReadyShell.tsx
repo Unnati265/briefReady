@@ -1,0 +1,143 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+
+interface Props {
+  state: BriefReadyState;
+  onStateChange?: (next: BriefReadyState) => void;
+  nextHref?: string;
+  nextLabel?: string;
+  children: ReactNode;
+}
+
+const TABS = [
+  { href: '/paste', label: '01 // PASTE & PII' },
+  { href: '/verify', label: '02 // VERIFY & TRACE' },
+  { href: '/brief', label: '03 // BRIEF & Qs' },
+  { href: '/export', label: '04 // REPLY & EXPORT' },
+];
+
+export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'NEXT STEP →', children }: Props) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [showReport, setShowReport] = useState(false);
+
+  const readiness = computeReadiness(state.items);
+  const dotColor = readiness >= 75 ? 'var(--green)' : readiness >= 45 ? 'var(--amber)' : 'var(--red)';
+
+  const quoted = state.items.filter((i) => i.quote);
+  const verifiedCount = quoted.filter((i) => state.raw.toLowerCase().includes(i.quote.toLowerCase())).length;
+  const rate = quoted.length ? Math.round((verifiedCount / quoted.length) * 100) : 100;
+
+  function handleClear() {
+    const empty: BriefReadyState = {
+      raw: '',
+      items: [],
+      briefLines: [],
+      questions: [],
+      alarms: [],
+      apiMode: 'empty',
+    };
+    saveState(empty);
+    onStateChange?.(empty);
+    router.push('/paste');
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="hud">
+        <Link href="/" className="brand">
+          <div className="brand-box">BR</div>
+          <div>
+            <div className="brand-title">BRIEFREADY</div>
+            <div className="brand-ver">QUOTE-LOCKED SCOPE VERIFIER // 0-HALLUCINATION</div>
+          </div>
+        </Link>
+
+        <nav className="nav-tabs">
+          {TABS.map((t) => (
+            <Link key={t.href} href={t.href} className={`tab-btn ${pathname === t.href ? 'active' : ''}`}>
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hud-right">
+          <div className="telemetry-pill">
+            <span className="t-dot" style={{ background: dotColor }} />
+            <span>
+              READINESS: <strong>{readiness}%</strong>
+            </span>
+          </div>
+          <button className="btn-line" type="button" onClick={() => setShowReport(true)}>
+            REPORT
+          </button>
+          <Link href="/" className="btn-line">
+            &larr; INTRO
+          </Link>
+          <button className="btn-line" type="button" onClick={handleClear}>
+            CLEAR
+          </button>
+          {nextHref && (
+            <Link href={nextHref} className="btn-solid">
+              {nextLabel}
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <main className="workspace">{children}</main>
+
+      {showReport && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'rgba(0,0,0,0.82)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div style={{ maxWidth: 560, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid var(--line)',
+                paddingBottom: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.12em' }}>
+                  SUBSTRING VERIFIER REPORT
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 300, marginTop: 2 }}>Zero-Hallucination Audit</div>
+              </div>
+              <button className="btn-line" type="button" onClick={() => setShowReport(false)}>
+                CLOSE
+              </button>
+            </div>
+            <div className="mono" style={{ fontSize: 12, lineHeight: 1.85, color: '#d2dfdf' }}>
+              ENGINE MODE       : {state.apiMode.toUpperCase()}<br />
+              PROPOSED QUOTES   : {quoted.length}<br />
+              VERIFIED VERBATIM : {verifiedCount}<br />
+              REJECTED QUOTES   : {quoted.length - verifiedCount}<br />
+              VERBATIM RATE     : <span style={{ color: 'var(--green)' }}>{rate}%</span><br />
+              READINESS SCORE   : {readiness}%<br />
+              ACTIVE ALARMS     : {state.alarms.length}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
