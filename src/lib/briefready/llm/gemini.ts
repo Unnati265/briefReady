@@ -23,7 +23,6 @@ const GEMINI_RESPONSE_JSON_SCHEMA = {
   properties: {
     items: {
       type: 'array',
-      maxItems: 40,
       items: {
         type: 'object',
         properties: {
@@ -34,7 +33,6 @@ const GEMINI_RESPONSE_JSON_SCHEMA = {
           },
           occurrence: {
             type: 'integer',
-            minimum: 1,
             description: '1-based index among exact occurrences of the quote.',
           },
           category: {
@@ -58,12 +56,10 @@ const GEMINI_RESPONSE_JSON_SCHEMA = {
           },
         },
         required: ['quote', 'occurrence', 'category', 'status'],
-        additionalProperties: false,
       },
     },
   },
   required: ['items'],
-  additionalProperties: false,
 } as const;
 
 /**
