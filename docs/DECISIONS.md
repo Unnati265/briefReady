@@ -47,3 +47,35 @@
 - **Likely Judge Question & Answer:**
   - *Q: What happens if the Gemini API key is missing or Gemini times out during a demo?*
   - *A: BriefReady transparently falls back to `mode: "rules_fallback"` with a `200 OK` response, still masking PII, quoting exact client words with verified UTF-16 offsets, surfacing vague terms, and generating ranked clarification questions.*
+
+## 7. P4 Gemini Structured-Output Integration (Server-Side Only)
+- **Decision:** Added a `GeminiProvider` adapter (`src/lib/briefready/llm/gemini.ts`) that calls `@google/genai` `models.generateContent` with `responseMimeType: 'application/json'` and a strict `responseJsonSchema` (not the deprecated `responseSchema`), low temperature (`0.1`), bounded `maxOutputTokens` (`2048`), and an `AbortSignal`-based timeout. The API key and model are read server-side from `GEMINI_API_KEY` / `LLM_MODEL` via `getServerGeminiConfig()`; they are never exposed to the browser.
+- **Why:** Structured JSON + strict Zod validation (`LLMExtractionResponseSchema`) fails closed on malformed output, while the schema constrains the model to only propose exact quote strings, occurrence indices, categories, and statuses. Offsets are never requested from the model.
+- **Limitation:** The SDK's `abortSignal` is client-only and does not cancel the server-side Gemini request; billing/processing may continue after abort. `gemini-3.5-flash-lite` is the default model, overridable via `LLM_MODEL`.
+- **Likely Judge Question & Answer:**
+  - *Q: How is the LLM prevented from hallucinating offsets or missing items?*
+  - *A: The LLM only returns exact quote strings and 1-based occurrence indices. `verifyLLMItems` locates each quote in the masked text and rejects anything not found verbatim; offsets and all derived fields are computed by code.*
+
+## 8. Merge Logic: Rule Items Win, Unclear Wins Conflicts, Contained-Span Exception
+- **Decision:** `mergeExtractedItems` (src/lib/briefready/merge.ts) adds deterministic rule items first, then AI items, with three rules: (1) overlapping confirmed spans are deduplicated so AI cannot override verified rule spans; (2) unclear wins over confirmed for conflicting spans; (3) a confirmed phrase that strictly contains an unclear span (e.g. a vague word inside a confirmed requirement) keeps both, so the vague word is also listed as unclear.
+- **Why:** Deterministic spans are already verified and curated (with interpretations); letting AI override them would weaken guarantees. Unclear-wins keeps conservative classification. The contained-span exception preserves useful confirmed context while still surfacing ambiguity.
+- **Limitation:** Merge operates on spans, not semantic identity; two items with the same meaning but different wording are not deduplicated.
+- **Likely Judge Question & Answer:**
+  - *Q: Can the AI override a deterministic requirement?*
+  - *A: No. Rule items are added first and overlapping AI confirmed spans are dropped, so AI can only add new verified quotes.*
+
+## 9. Timeout, Single Retry, and Deterministic Fallback
+- **Decision:** `analyzeRequest` runs up to 2 attempts within a shared `LLM_TIMEOUT_MS` (15s) deadline, retrying once only on retryable failures (invalid output, 5xx, 408, network errors). Non-retryable 429 returns `rate_limited`; any unverified result or exhausted attempts returns `rules_fallback` with the appropriate `fallbackReason` (`no_api_key`, `timeout`, `rate_limited`, `provider_error`, `invalid_output`, `nothing_verified`). AI mode recomputes missing items, questions, deliverables, and brief from the merged items.
+- **Why:** A single retry within a hard deadline improves robustness without unbounded latency; every failure path preserves the deterministic rules result so the endpoint always returns `200 OK`.
+- **Limitation:** Timeout aborts only the client side; Gemini may still process the request. The deadline is shared across attempts, so a slow first attempt can leave no time for a retry.
+- **Likely Judge Question & Answer:**
+  - *Q: What happens if Gemini times out or returns garbage?*
+  - *A: The pipeline retries once if time remains; otherwise it returns `mode: "rules_fallback"` with `fallbackReason` and the deterministic brief, never a 5xx.*
+
+## 10. No Per-Instance Rate Limiter (Scope Minimal)
+- **Decision:** No HTTP rate limiter was implemented, per the explicit "keep scope minimal" instruction. Unused `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS` constants remain in `config.ts`. The `429`/`RATE_LIMITED` HTTP path is not exercised by this backend; `rate_limited` can still surface as a `fallbackReason` when Gemini returns HTTP 429.
+- **Why:** Scope was deliberately limited to P4 LLM integration, merge, timeout/retry, and fallback. A rate limiter can be added later without changing the contract.
+- **Limitation:** The endpoint has no per-instance throttling; deployment platform limits (e.g. Vercel) still apply.
+- **Likely Judge Question & Answer:**
+  - *Q: Is there a rate limiter?*
+  - *A: No. P4 was implemented without one to keep scope minimal; the documented HTTP 429 path is reserved/unused, and `rate_limited` only reflects Gemini's own 429 responses.*

@@ -1,6 +1,6 @@
 # BriefReady API Contract (`POST /api/analyze`)
 
-> **Status (P3):** Running the full deterministic extraction pipeline (`lexicon`, `checklists`, `rules`, `questions`, `deliverables`, `brief`, `maskPII`, and `verifier`) directly against the submitted client message. LLM enhancement arrives in P4.
+> **Status (P4):** Running the full pipeline: PII masking, deterministic extraction, then an optional Google Gemini structured-output pass (`gemini-3.5-flash-lite` by default) whose verified quotes are merged with the deterministic results. Every Gemini failure (missing key, timeout, provider error, invalid JSON, zero verified quotes) falls back to `mode: "rules_fallback"` with a `200 OK`. No per-instance HTTP rate limiter is implemented; `rate_limited` may still appear as a `fallbackReason` when Gemini itself returns HTTP 429.
 
 ---
 
@@ -202,7 +202,7 @@ All HTTP errors return:
 | `400` | `EMPTY_MESSAGE` | `message.trim().length === 0` |
 | `413` | `MESSAGE_TOO_LONG` | `message.length > 5000` |
 | `405` | `METHOD_NOT_ALLOWED` | Non-`POST` request |
-| `429` | `RATE_LIMITED` | Best-effort per-instance rate limit exceeded (P4) |
+| `429` | `RATE_LIMITED` | Not returned by this backend in P4 (no per-instance rate limiter). Reserved/unused; `rate_limited` can still appear as `fallbackReason` when Gemini returns HTTP 429. |
 | `500` | `INTERNAL_ERROR` | Unexpected server error (no stack traces returned) |
 
 ---
