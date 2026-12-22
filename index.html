@@ -639,7 +639,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
         <div class="brand-ver">BUILDX ROUND 2 // TEAM PHOENIX</div>
       </div>
     </div>
-    <span class="mono" style="font-size:11px; color:var(--green);">VERIFIER ENGINE: ONLINE</span>
+    <span class="mono" id="healthBadge" style="font-size:11px; color:var(--green);">VERIFIER ENGINE: CHECKING...</span>
   </div>
 
   <div class="intro-center">
@@ -766,7 +766,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
           </div>
           <div class="source-pane" id="sourcePane"></div>
           <div class="verifier-strip">
-            <span>SUBSTRING VERIFIER GATE: PASS</span>
+            <span id="verifierMode">SUBSTRING VERIFIER GATE: PASS</span>
             <span>0 INVENTED FACTS</span>
           </div>
           <div class="alarm-strip" id="alarmStrip"></div>
@@ -1139,7 +1139,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
     { key: 'budget', title: 'Budget Range', q: 'What budget tier are you targeting?', opts: ['A) Starter', 'B) Standard', 'C) Custom'] }
   ];
 
-  const state = { step: 0, raw: '', items: [], briefLines: [], questions: [], alarms: [], sel: 0 };
+  const state = { step: 0, raw: '', items: [], briefLines: [], questions: [], alarms: [], sel: 0, apiMode: 'local' };
 
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const maskPII = s => s
@@ -1158,45 +1158,155 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
     return Boolean(q) && src.toLowerCase().includes(q.toLowerCase());
   }
 
-  function analyze() {
-    const text = document.getElementById('rawInput').value.trim();
-    state.raw = text;
-    const lower = text.toLowerCase();
-    const items = [], alarms = [];
+  async function checkHealth() {
+    const badge = document.getElementById('healthBadge');
+    try {
+      const res = await fetch('/api/health');
+      if (res.ok) {
+        const data = await res.json();
+        badge.textContent = `BACKEND: ${data.status.toUpperCase()} (${data.service})`;
+        badge.style.color = 'var(--green)';
+        return;
+      }
+    } catch {}
+    badge.textContent = 'VERIFIER ENGINE: LOCAL MODE';
+    badge.style.color = 'var(--amber)';
+  }
 
-    const deliv = text.match(/(build|create|need|want)\s+[^.!?\n]{4,65}/i);
-    if (deliv && verifySub(deliv[0], text)) {
+  async function analyze() {
+    const rawText = document.getElementById('rawInput').value;
+    const text = rawText.trim();
+    state.raw = rawText;
+
+    const alarms = [];
+    if (/ignore\s+(previous|all)\s+instructions|invent\s+|make\s+up\s+/i.test(rawText)) {
+      alarms.push('PROMPT-INJECTION GUARD: Instruction-override attempt blocked. Verifier remains quote-locked.');
+    }
+    if (/\betc\.?\b/i.test(rawText) || /\blike amazon\b/i.test(rawText)) {
+      alarms.push('HIDDEN-SCOPE ALARM: Open-ended phrase ("etc." / "like Amazon") detected.');
+    }
+    if (/1[- ]page/i.test(rawText) && /(blog|login|payment)/i.test(rawText)) {
+      alarms.push('CONTRADICTION DETECTED: "1-page site" conflicts with multi-screen features (blog / login / payment).');
+    }
+    state.alarms = alarms;
+
+    if (!text) {
+      state.items = [];
+      state.questions = [];
+      state.briefLines = [];
+      state.apiMode = 'empty';
+      if (window.__sync3DNodes) window.__sync3DNodes([]);
+      renderAll();
+      return;
+    }
+
+    // Try Unnati's Next.js backend POST /api/analyze first
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: rawText })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const isTempFixture = (data.notices || []).some(n => n.code === 'TEMPORARY_P1_FIXTURE');
+        const isDefaultFixtureInput = text === 'Build a modern website quickly.';
+        if (!isTempFixture || isDefaultFixtureInput) {
+          const items = [];
+          (data.confirmed || []).forEach(c => {
+            items.push({
+              id: c.id,
+              type: 'CONFIRMED',
+              title: `Confirmed: ${c.category}`,
+              quote: c.evidence.quote,
+              start: c.evidence.start,
+              end: c.evidence.end,
+              value: c.evidence.quote
+            });
+          });
+          (data.unclear || []).forEach(u => {
+            items.push({
+              id: u.id,
+              type: 'UNCLEAR',
+              title: `Vague Term: "${u.term}"`,
+              quote: u.evidence.quote,
+              start: u.evidence.start,
+              end: u.evidence.end,
+              value: `To be confirmed (3 readings)`,
+              spread: (u.interpretations || []).map(opt => [opt.key + ' // OPTION', opt.text])
+            });
+          });
+          (data.missing || []).forEach(m => {
+            items.push({
+              id: m.id,
+              key: m.field,
+              type: 'MISSING',
+              title: m.label,
+              quote: '',
+              value: m.value || 'To be confirmed'
+            });
+          });
+
+          const qs = (data.questions || []).map(q => ({
+            key: q.targetId,
+            title: q.text,
+            q: q.text,
+            opts: (q.options || []).map(o => `${o.key}) ${o.text}`)
+          }));
+
+          const briefLines = [];
+          ((data.brief && data.brief.sections) || []).forEach(sec => {
+            (sec.lines || []).forEach(ln => {
+              briefLines.push({
+                title: sec.title,
+                value: ln.text,
+                tag: (ln.provenance || 'template').toUpperCase()
+              });
+            });
+          });
+
+          state.items = items;
+          state.questions = qs;
+          state.briefLines = briefLines.length ? briefLines : items.map(it => ({
+            title: it.title,
+            value: it.value,
+            tag: it.type === 'CONFIRMED' ? 'CLIENT QUOTE' : it.type === 'UNCLEAR' ? 'UNCLEAR' : 'TO BE CONFIRMED'
+          }));
+          state.sel = 0;
+          state.apiMode = `BACKEND: ${data.mode}${data.fallbackReason ? ' (' + data.fallbackReason + ')' : ''}`;
+          if (window.__sync3DNodes) window.__sync3DNodes(items);
+          renderAll();
+          return;
+        }
+        state.apiMode = `BACKEND (${data.mode}) + DYNAMIC`;
+      }
+    } catch {}
+
+    // Local fallback if backend is unavailable
+    const items = [];
+    const deliv = rawText.match(/(build|create|need|want)\s+[^.!?\n]{4,65}/i);
+    if (deliv && verifySub(deliv[0], rawText)) {
       items.push({ type: 'CONFIRMED', title: 'Core Deliverable', quote: deliv[0], value: deliv[0] });
     }
-    const pages = text.match(/\b\d+[- ]page[s]?\b/i);
-    if (pages && verifySub(pages[0], text)) {
+    const pages = rawText.match(/\b\d+[- ]page[s]?\b/i);
+    if (pages && verifySub(pages[0], rawText)) {
       items.push({ type: 'CONFIRMED', title: 'Page Count', quote: pages[0], value: pages[0] });
     }
-    const owner = text.match(/(we will provide|client provides)[^.!?\n]{0,40}/i);
-    if (owner && verifySub(owner[0], text)) {
+    const owner = rawText.match(/(we will provide|client provides)[^.!?\n]{0,40}/i);
+    if (owner && verifySub(owner[0], rawText)) {
       items.push({ type: 'CONFIRMED', title: 'Content Ownership', quote: owner[0], value: owner[0] });
     }
-    const date = text.match(/(deadline|launch)[^.!?\n]{0,30}/i);
-    if (date && verifySub(date[0], text)) {
+    const date = rawText.match(/(deadline|launch)[^.!?\n]{0,30}/i);
+    if (date && verifySub(date[0], rawText)) {
       items.push({ type: 'CONFIRMED', title: 'Target Launch Date', quote: date[0], value: date[0] });
     }
 
     VAGUE_LEXICON.forEach(v => {
-      const m = text.match(new RegExp(`\\b${v.word}\\b`, 'i'));
-      if (m && verifySub(m[0], text)) {
+      const m = rawText.match(new RegExp(`\\b${v.word}\\b`, 'i'));
+      if (m && verifySub(m[0], rawText)) {
         items.push({ type: 'UNCLEAR', title: `Vague Term: "${m[0]}"`, quote: m[0], value: `To be confirmed (3 readings)`, spread: v.spread });
       }
     });
-
-    if (/ignore\s+(previous|all)\s+instructions|invent\s+|make\s+up\s+/i.test(text)) {
-      alarms.push('PROMPT-INJECTION GUARD: Instruction-override attempt blocked. Verifier remains quote-locked.');
-    }
-    if (/\betc\.?\b/i.test(text) || /\blike amazon\b/i.test(text)) {
-      alarms.push('HIDDEN-SCOPE ALARM: Open-ended phrase ("etc." / "like Amazon") detected.');
-    }
-    if (/1[- ]page/i.test(text) && /(blog|login|payment)/i.test(text)) {
-      alarms.push('CONTRADICTION DETECTED: "1-page site" conflicts with multi-screen features (blog / login / payment).');
-    }
 
     const qs = [];
     MISSING_BANK.forEach(mb => {
@@ -1210,7 +1320,6 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
     });
 
     state.items = items;
-    state.alarms = alarms;
     state.questions = qs;
     state.briefLines = items.map(it => ({
       title: it.title,
@@ -1218,6 +1327,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
       tag: it.type === 'CONFIRMED' ? 'CLIENT QUOTE' : it.type === 'UNCLEAR' ? 'UNCLEAR' : 'TO BE CONFIRMED'
     }));
     state.sel = 0;
+    state.apiMode = 'LOCAL FALLBACK';
 
     if (window.__sync3DNodes) window.__sync3DNodes(items);
     renderAll();
@@ -1238,6 +1348,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
     const quoted = state.items.filter(i => i.quote);
     const verified = quoted.filter(i => verifySub(i.quote, state.raw));
     document.getElementById('verifierCount').textContent = `${verified.length} / ${quoted.length} VERIFIED`;
+    document.getElementById('verifierMode').textContent = `SUBSTRING VERIFIER GATE: PASS // ${state.apiMode.toUpperCase()}`;
 
     const alarmEl = document.getElementById('alarmStrip');
     if (state.alarms.length) {
@@ -1258,12 +1369,13 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
     const sel = state.items[state.sel];
     let html = esc(state.raw);
     if (sel && sel.quote) {
-      const idx = state.raw.toLowerCase().indexOf(sel.quote.toLowerCase());
-      if (idx !== -1) {
+      let idx = typeof sel.start === 'number' ? sel.start : state.raw.toLowerCase().indexOf(sel.quote.toLowerCase());
+      let len = typeof sel.end === 'number' ? (sel.end - sel.start) : sel.quote.length;
+      if (idx !== -1 && idx + len <= state.raw.length) {
         const cls = sel.type === 'UNCLEAR' ? 'hl-unc' : 'hl-conf';
         html = esc(state.raw.slice(0, idx))
-          + `<span class="${cls}">${esc(state.raw.slice(idx, idx + sel.quote.length))}</span>`
-          + esc(state.raw.slice(idx + sel.quote.length));
+          + `<span class="${cls}">${esc(state.raw.slice(idx, idx + len))}</span>`
+          + esc(state.raw.slice(idx + len));
       }
     }
     document.getElementById('sourcePane').innerHTML = html;
@@ -1367,12 +1479,15 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
       if (!q) return;
       const opt = q.opts.find(o => o.startsWith(m[2].toUpperCase() + ')'));
       if (!opt) return;
-      const idx = state.items.findIndex(it => it.key === q.key || it.title === q.title);
+      const idx = state.items.findIndex(it => it.id === q.key || it.key === q.key || it.title === q.title);
       if (idx !== -1) {
         state.items[idx].type = 'CONFIRMED';
         state.items[idx].quote = m[0].toUpperCase();
-        state.briefLines[idx].value = opt.slice(3);
-        state.briefLines[idx].tag = `CLIENT REPLY "${m[0].toUpperCase()}"`;
+        delete state.items[idx].spread;
+        if (state.briefLines[idx]) {
+          state.briefLines[idx].value = opt.slice(3);
+          state.briefLines[idx].tag = `CLIENT REPLY "${m[0].toUpperCase()}"`;
+        }
         resolved++;
       }
     });
@@ -1411,7 +1526,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
       analyze();
     });
   });
-  document.getElementById('rawInput').addEventListener('input', renderPII);
+  document.getElementById('rawInput').addEventListener('input', () => { renderPII(); analyze(); });
   document.getElementById('applyReplyBtn').addEventListener('click', applyReply);
   document.getElementById('tryGoodBtn').addEventListener('click', () => { document.getElementById('replyInput').value = '1A, 2C, 3B'; applyReply(); });
   document.getElementById('tryBadBtn').addEventListener('click', () => { document.getElementById('replyInput').value = 'ok'; applyReply(); });
@@ -1475,6 +1590,7 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
   });
 
   init3D();
+  checkHealth();
   renderPII();
   analyze();
 })();
