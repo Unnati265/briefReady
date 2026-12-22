@@ -205,11 +205,26 @@ header.hud {
 }
 
 .hud-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
-.telemetry-pill {
-  padding: 7px 12px; border: 1px solid var(--line); background: var(--surface);
-  font-family: 'JetBrains Mono', monospace; font-size: 11px; display: flex; align-items: center; gap: 8px;
+.readiness-btn {
+  padding: 11px 22px;
+  border: 1px solid var(--green);
+  background: rgba(16, 185, 129, 0.12);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transition: background .2s ease, box-shadow .2s ease, transform .18s ease;
 }
-.t-dot { width: 7px; height: 7px; background: var(--amber); }
+.readiness-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.28);
+  transform: translateY(-2px);
+}
+.t-dot { width: 9px; height: 9px; background: var(--amber); }
 
 .btn-line {
   padding: 9px 16px; border: 1px solid var(--line-strong);

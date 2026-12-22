@@ -45,7 +45,7 @@ export default function IntroPage() {
     <div className="intro-wrap">
       <div className="intro-top">
         <div className="brand">
-          <div className="brand-box">BR</div>
+          <img src="/br-logo.png" alt="BriefReady" style={{ height: 30, width: 'auto', display: 'block' }} />
           <div>
             <div className="brand-title">BRIEFREADY</div>
             <div className="brand-ver">HONEST PROJECT BRIEFS</div>

@@ -50,7 +50,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     <div className="app-shell">
       <header className="hud">
         <Link href="/" className="brand">
-          <div className="brand-box">BR</div>
+          <img src="/br-logo.png" alt="BriefReady" style={{ height: 30, width: 'auto', display: 'block' }} />
           <div>
             <div className="brand-title">BRIEFREADY</div>
             <div className="brand-ver">VAGUE REQUEST IN. HONEST BRIEF OUT.</div>
@@ -58,12 +58,6 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </Link>
 
         <div className="hud-right">
-          <div className="telemetry-pill">
-            <span className="t-dot" style={{ background: dotColor }} />
-            <span>
-              READINESS: <strong>{readiness}%</strong>
-            </span>
-          </div>
           <Link href="/" className="btn-line">
             &larr; INTRO
           </Link>
@@ -80,6 +74,12 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </nav>
 
         <div className="menubar-actions">
+          <button className="readiness-btn" type="button" onClick={() => setShowReport(true)}>
+            <span className="t-dot" style={{ background: dotColor }} />
+            <span>
+              READINESS: <strong>{readiness}%</strong>
+            </span>
+          </button>
           <button className="btn-line" type="button" onClick={() => setShowReport(true)}>
             REPORT
           </button>

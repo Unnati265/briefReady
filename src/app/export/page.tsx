@@ -80,10 +80,23 @@ export default function ExportPage() {
       }
     }
 
-    // 2. Check natural written answers matching option keywords (e.g. "within 1 week", "3 to 5 pages", "clean minimal")
-    if (resolved === 0 && val.length > 3) {
+    // 2. Check natural written answers matching option keywords OR resolving open-ended (0-option) questions
+    const VAGUE_FILLERS = /^(ok(?:ay)?|yes|yep|yeah|no|nah|cool|fine|sure|thanks?|thank you|sounds good|got it)[!.\s]*$/i;
+    if (resolved === 0 && val.length >= 4 && !VAGUE_FILLERS.test(val)) {
       const lower = val.toLowerCase();
       st.questions.forEach((q, qIdx) => {
+        if (q.opts.length === 0) {
+          const idx = nextItems.findIndex((it) => it.id === q.key || it.key === q.key || it.title === q.title);
+          if (idx !== -1 && nextItems[idx].type !== 'CONFIRMED') {
+            nextItems[idx] = { ...nextItems[idx], type: 'CONFIRMED', quote: `CLIENT MSG "${val.slice(0, 40)}"` };
+            delete nextItems[idx].spread;
+            if (nextLines[idx]) {
+              nextLines[idx] = { ...nextLines[idx], value: val, tag: `CLIENT MSG` };
+            }
+            resolved++;
+          }
+          return;
+        }
         for (const opt of q.opts) {
           const letter = opt[0];
           const text = opt.slice(3).toLowerCase();
@@ -156,28 +169,34 @@ export default function ExportPage() {
                   {qIdx + 1}. {q.q}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {q.opts.map((opt) => {
-                    const letter = opt[0];
-                    const picked = mcqPicks[qIdx] === letter;
-                    return (
-                      <button
-                        key={letter}
-                        type="button"
-                        onClick={() => handleMcqPick(qIdx, letter)}
-                        style={{
-                          padding: '6px 10px',
-                          border: `1px solid ${picked ? 'var(--green)' : 'var(--line)'}`,
-                          background: picked ? 'var(--green-dim)' : 'rgba(0,0,0,0.55)',
-                          color: picked ? 'var(--green)' : 'var(--text)',
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: 10,
-                          textAlign: 'left',
-                        }}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
+                  {q.opts.length === 0 ? (
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--amber)' }}>
+                      Open-ended — answer in Written Client Message below
+                    </span>
+                  ) : (
+                    q.opts.map((opt) => {
+                      const letter = opt[0];
+                      const picked = mcqPicks[qIdx] === letter;
+                      return (
+                        <button
+                          key={letter}
+                          type="button"
+                          onClick={() => handleMcqPick(qIdx, letter)}
+                          style={{
+                            padding: '6px 10px',
+                            border: `1px solid ${picked ? 'var(--green)' : 'var(--line)'}`,
+                            background: picked ? 'var(--green-dim)' : 'rgba(0,0,0,0.55)',
+                            color: picked ? 'var(--green)' : 'var(--text)',
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: 10,
+                            textAlign: 'left',
+                          }}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             ))}
