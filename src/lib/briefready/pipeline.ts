@@ -1,45 +1,44 @@
+import { maskPII } from './mask';
 import { AnalyzeResponseSchema, type AnalyzeResponse } from './schemas';
+import { verifyEvidence } from './verifier';
 
 const FIXTURE_INPUT = 'Build a modern website quickly.';
 
 /**
- * TEMPORARY P1 FIXTURE:
- * Returns a schema-valid AnalyzeResponse for "Build a modern website quickly."
- * (and indicates temporary fixture status in notices for any input during P1).
+ * TEMPORARY P1/P2 FIXTURE:
+ * Runs real P2 `maskPII` and `verifyEvidence` checks while returning a
+ * schema-valid AnalyzeResponse fixture until deterministic rules (P3) replace it.
  *
- * TODO(P3): Remove this temporary fixture when deterministic rules, deliverables,
- * questions, and brief assembly are implemented in P3.
+ * TODO(P3): Remove this temporary fixture when deterministic extraction,
+ * deliverables, questions, and brief assembly are implemented in P3.
  */
 export function buildTemporaryP1Fixture(message: string): AnalyzeResponse {
+  const { spans } = maskPII(message);
   const isCanonicalFixture = message === FIXTURE_INPUT;
   const target = isCanonicalFixture ? message : FIXTURE_INPUT;
 
-  // Offsets in "Build a modern website quickly.":
-  // "Build a modern website quickly."
-  //  0123456789012345678901234567890
-  // "website" -> 15..22
-  // "modern"  -> 8..14
-  // "quickly" -> 23..30
   const websiteStart = target.indexOf('website');
   const modernStart = target.indexOf('modern');
   const quicklyStart = target.indexOf('quickly');
+
+  const rawConfirmed = [
+    {
+      id: 'conf-1',
+      category: 'deliverable' as const,
+      evidence: {
+        quote: 'website',
+        start: websiteStart,
+        end: websiteStart + 'website'.length,
+        source: 'original' as const,
+      },
+    },
+  ].filter((item) => verifyEvidence(target, item.evidence).ok);
 
   const response: AnalyzeResponse = {
     status: 'ok',
     mode: 'rules_fallback',
     fallbackReason: 'no_api_key',
-    confirmed: [
-      {
-        id: 'conf-1',
-        category: 'deliverable',
-        evidence: {
-          quote: 'website',
-          start: websiteStart,
-          end: websiteStart + 'website'.length,
-          source: 'original',
-        },
-      },
-    ],
+    confirmed: rawConfirmed,
     unclear: [
       {
         id: 'unc-1',
@@ -220,7 +219,7 @@ export function buildTemporaryP1Fixture(message: string): AnalyzeResponse {
       rejected: [],
       attempts: 0,
     },
-    maskedSpans: [],
+    maskedSpans: spans,
     notices: [
       {
         code: 'TEMPORARY_P1_FIXTURE',

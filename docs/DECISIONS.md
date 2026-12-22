@@ -23,3 +23,19 @@
 - **Likely Judge Question & Answer:**
   - *Q: Does the backend rely on hardcoded fixtures?*
   - *A: Only during Phase 1 to validate the API schema and deployment pipeline early. Phases 2–4 replace it with length-preserving PII masking, deterministic rules, exact-substring verification, and Gemini structured extraction.*
+
+## 4. Length-Preserving PII Masking (`•` per UTF-16 Unit)
+- **Decision:** `maskPII` replaces each UTF-16 code unit of detected emails, phone numbers (including `+91` and spaced/hyphenated forms), 12-digit Aadhaar-like numbers, PAN, UPI IDs, and long digit IDs with `'•'` (`\u2022`), rather than variable-length tokens like `[EMAIL_MASKED]`.
+- **Why:** Replacing characters 1-for-1 keeps UTF-16 indices identical between `masked` and `original`. When the LLM extracts a quote from the masked string, `locateQuote` finds the exact `[start, end)` offsets that immediately slice `originalText.slice(start, end)`.
+- **Limitation:** Regex masking is pattern-based and cannot reliably detect personal names or street addresses; masked text is never claimed to be fully anonymized. Phone/ID rules also intentionally avoid currency-prefixed amounts, budget ranges, and dates so business scope is preserved.
+- **Likely Judge Question & Answer:**
+  - *Q: Why use bullet characters (`•`) instead of `[EMAIL_MASKED]`?*
+  - *A: Variable-length placeholders shift every character offset after the masked item. Keeping the exact same string length lets us send masked text to Gemini and still highlight exact offsets on the original message.*
+
+## 5. Exact-Substring Verifier & Conservative Downgrades
+- **Decision:** `locateQuote` and `verifyEvidence` perform strict character-for-character matching (`source.slice(start, end) === quote`) with no case folding, trimming, or quote-mark normalization, reject mid-word (`PARTIAL_WORD`), ambiguous, empty, or masked-only quotes, and conservatively downgrade `confirmed` items surrounded by negation or hedging to `unclear`.
+- **Why:** Any fuzzy normalization risks accepting a subtly altered requirement. Computing offsets in code eliminates model counting errors, and downgrading negated/hedged clauses avoids treating `"no login needed"` or `"maybe add a blog"` as confirmed scope.
+- **Limitation:** Exact substring matching proves the words exist verbatim in the client's message; it does not prove semantic category accuracy or guarantee every edge-case phrasing is caught.
+- **Likely Judge Question & Answer:**
+  - *Q: What stops the model from turning "we don't need a blog" into a confirmed blog requirement?*
+  - *A: First, the verifier forces every quote to match verbatim. Second, a conservative clause check looks for negation (`no`, `not`, `don't`, `without`) or hedging (`maybe`, `might`, `if possible`) around the quote and automatically downgrades it to `unclear`.*
