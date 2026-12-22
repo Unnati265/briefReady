@@ -39,3 +39,11 @@
 - **Likely Judge Question & Answer:**
   - *Q: What stops the model from turning "we don't need a blog" into a confirmed blog requirement?*
   - *A: First, the verifier forces every quote to match verbatim. Second, a conservative clause check looks for negation (`no`, `not`, `don't`, `without`) or hedging (`maybe`, `might`, `if possible`) around the quote and automatically downgrades it to `unclear`.*
+
+## 6. Deterministic Rules Engine & Template Deliverables (P3)
+- **Decision:** Removed the temporary P1 fixture and implemented a complete deterministic pipeline (`lexicon.ts`, `checklists.ts`, `rules.ts`, `questions.ts`, `deliverables.ts`, `brief.ts`) that detects project types (`website`, `mobile_app`, `logo_design`, `general`), extracts conservative confirmed spans, flags all vague-term occurrences, derives missing checklist items, ranks at most 7 questions, builds template deliverables linked by `sourceIds`, and handles greetings (`not_a_request`), non-Latin text notices, and prompt-injection sentences.
+- **Why:** The backend must produce an honest, usable, schema-valid brief even with zero AI key or when Gemini fails, without ever fabricating facts or unrequested deliverables.
+- **Limitation:** Deterministic pattern checklists cover common project decisions (10 website decisions, plus mobile app, logo, and general lists) and cannot detect every domain-specific gap; a `CHECKLIST_LIMITATION` notice is always returned to make this explicit.
+- **Likely Judge Question & Answer:**
+  - *Q: What happens if the Gemini API key is missing or Gemini times out during a demo?*
+  - *A: BriefReady transparently falls back to `mode: "rules_fallback"` with a `200 OK` response, still masking PII, quoting exact client words with verified UTF-16 offsets, surfacing vague terms, and generating ranked clarification questions.*

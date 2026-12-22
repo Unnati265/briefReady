@@ -1,6 +1,6 @@
 # BriefReady API Contract (`POST /api/analyze`)
 
-> **Status (P1):** Currently serving a **temporary schema-valid fixture** for `"Build a modern website quickly."` so frontend integration and deployment can start early. This temporary fixture will be removed in P3 when deterministic extraction lands.
+> **Status (P3):** Running the full deterministic extraction pipeline (`lexicon`, `checklists`, `rules`, `questions`, `deliverables`, `brief`, `maskPII`, and `verifier`) directly against the submitted client message. LLM enhancement arrives in P4.
 
 ---
 
@@ -161,12 +161,17 @@ Strict JSON object (unknown keys are rejected with `400`):
   "maskedSpans": [],
   "notices": [
     {
-      "code": "TEMPORARY_P1_FIXTURE",
-      "message": "Temporary P1 contract fixture active; deterministic extraction and LLM integration arrive in P3/P4."
+      "code": "CHECKLIST_LIMITATION",
+      "message": "This checklist covers common project decisions but cannot detect every possible gap."
     }
   ]
 }
 ```
+
+### Status Values & Notices
+- `status: "ok"` — Normal analyzed request with 7 brief sections.
+- `status: "not_a_request"` — Greetings or short non-project messages return empty `confirmed`/`unclear`/`missing`/`deliverables`/`questions`/`brief.sections` plus a `NOT_A_REQUEST` notice (no fabricated brief).
+- `notices[]` may also include `LIMITED_ENGLISH_SUPPORT` (majority non-Latin text), `UNTRUSTED_INSTRUCTIONS_IGNORED` (prompt-injection framing detected), and `CHECKLIST_LIMITATION` (reminder that deterministic checklists cannot detect every possible gap).
 
 ### Important Frontend Rules
 1. **Rejected quotes are diagnostics only:** Never render `verification.rejected` as client facts.

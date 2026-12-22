@@ -308,8 +308,10 @@ export function detectClauseDowngrade(
   const beforeInSentence = source.slice(sStart, start);
   const afterInSentence = source.slice(end, sEnd);
   if (
-    /^\s*(?:maybe|perhaps|if possible|possibly|hopefully)\b/i.test(beforeInSentence) ||
-    /(?:,\s*|\b)(?:maybe|if possible|or something|not sure)\b/i.test(afterInSentence)
+    /^\s*(?:maybe|perhaps|if possible|possibly|hopefully)\s*,\s*(?:add|build|create|include|make|need|want|we|the|a|an)?\s*$/i.test(
+      beforeInSentence
+    ) ||
+    /^\s*,\s*(?:maybe|if possible|or something|not sure)\s*$/i.test(afterInSentence)
   ) {
     return 'hedged';
   }
