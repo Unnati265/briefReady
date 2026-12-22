@@ -4,7 +4,22 @@
 
 ---
 
-## Endpoint
+## Endpoints
+
+### 1. Health Check (`GET /api/health`)
+- **URL:** `/api/health`
+- **Method:** `GET`
+- **Response (`200 OK`):**
+
+```json
+{
+  "status": "ok",
+  "service": "briefready-backend",
+  "timestamp": "2026-12-22T07:00:00.000Z"
+}
+```
+
+### 2. Analyze Request (`POST /api/analyze`)
 
 - **URL:** `/api/analyze`
 - **Method:** `POST` (all other methods return `405 Method Not Allowed`)

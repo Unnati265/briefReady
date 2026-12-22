@@ -6,6 +6,7 @@ import {
   renderBriefText,
 } from '@/lib/briefready';
 import { POST, GET } from '@/app/api/analyze/route';
+import { GET as healthGET } from '@/app/api/health/route';
 
 describe('P1 contracts and temporary fixture route', () => {
   it('validates AnalyzeRequestSchema strictly', () => {
@@ -77,6 +78,12 @@ describe('P1 contracts and temporary fixture route', () => {
 
     const getRes = await GET();
     expect(getRes.status).toBe(405);
+
+    const healthRes = await healthGET();
+    expect(healthRes.status).toBe(200);
+    const healthJson = await healthRes.json();
+    expect(healthJson.status).toBe('ok');
+    expect(healthJson.service).toBe('briefready-backend');
   });
 
   it('supports user_edited provenance in ClientBriefSchema and renderBriefText', () => {
