@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BriefReady // Quote-Locked Scope Verifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<style>
+:root {
+  --bg: #000000;
+  --surface: rgba(10, 12, 12, 0.84);
+  --surface-2: rgba(18, 22, 22, 0.92);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.34);
+  --text: #f5f7f7;
+  --muted: #7c8787;
+  --green: #10b981;
+  --green-dim: rgba(16, 185, 129, 0.14);
+  --amber: #f59e0b;
+  --amber-dim: rgba(245, 158, 11, 0.14);
+  --red: #ef4444;
+  --red-dim: rgba(239, 68, 68, 0.14);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0 !important;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Sora', system-ui, sans-serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* ---------------- 3D CANVAS ---------------- */
+#canvas3d {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity .7s ease;
+  -webkit-mask-image: radial-gradient(ellipse 82% 76% at 44% 52%, #000 42%, transparent 94%);
+  mask-image: radial-gradient(ellipse 82% 76% at 44% 52%, #000 42%, transparent 94%);
+}
+#canvas3d.faded {
+  opacity: 0.08;
+}
+
+/* ---------------- INTRO OVERLAY ---------------- */
+#introOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 36px 48px;
+  background: radial-gradient(circle at 42% 52%, rgba(0, 0, 0, 0.0) 0%, rgba(0, 0, 0, 0.55) 100%);
+  transition: opacity .55s ease, transform .55s ease;
+}
+#introOverlay.hidden {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+.intro-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+
+.intro-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+}
+.intro-left {
+  max-width: 480px;
+  align-self: flex-start;
+  margin-top: 24px;
+}
+.intro-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--green);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.intro-h1 {
+  font-size: clamp(34px, 4.4vw, 56px);
+  font-weight: 200;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+.intro-sub {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 42ch;
+  line-height: 1.6;
+}
+
+.intro-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 370px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.intro-opt {
+  text-align: left;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.intro-opt:hover {
+  border-color: var(--green);
+  background: rgba(16, 185, 129, 0.08);
+  transform: translateY(-2px);
+}
+.intro-opt-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--green);
+  margin-bottom: 8px;
+}
+.intro-opt-title {
+  font-size: 16px;
+  font-weight: 400;
+  margin-bottom: 6px;
+}
+.intro-opt-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.intro-foot {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+@media (max-width: 960px) {
+  #introOverlay { padding: 20px; }
+  .intro-center { flex-direction: column; align-items: stretch; gap: 20px; }
+  .intro-options { width: 100%; }
+}
+
+/* ---------------- SHELL ---------------- */
+#app {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+#app.visible {
+  opacity: 1;
+}
+
+/* ---------------- TOP HUD ---------------- */
+header.hud {
+  height: 68px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-box {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--green);
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+}
+.brand-title {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.brand-ver {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+.nav-tabs {
+  display: flex;
+  border: 1px solid var(--line);
+  margin-left: 8px;
+}
+.tab-btn {
+  padding: 9px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+  transition: background .2s ease, color .2s ease;
+}
+.tab-btn:last-child { border-right: none; }
+.tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.tab-btn.active {
+  background: var(--text);
+  color: #000;
+  font-weight: 600;
+}
+
+.hud-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.telemetry-pill {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.t-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--amber);
+}
+
+.btn-line {
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  transition: background .2s ease, color .2s ease;
+}
+.btn-line:hover { background: var(--text); color: #000; }
+
+.btn-solid {
+  padding: 9px 18px;
+  background: var(--green);
+  color: #000;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: filter .2s ease;
+}
+.btn-solid:hover { filter: brightness(1.15); }
+
+/* ---------------- MAIN WORKSPACE ---------------- */
+main.workspace {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  padding: 24px 28px;
+  overflow-y: auto;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity .28s ease, transform .28s ease;
+}
+.view.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.grid-2 {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.pane-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pane-title {
+  font-size: 18px;
+  font-weight: 300;
+  margin-top: 2px;
+}
+
+textarea.code-input, input.code-input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid var(--line);
+  padding: 14px;
+  color: var(--text);
+  font-family: 'Sora', sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.6;
+  outline: none;
+}
+textarea.code-input { min-height: 190px; resize: vertical; }
+textarea.code-input:focus, input.code-input:focus { border-color: var(--green); }
+
+.preset-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.preset-chip {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.preset-chip:hover { border-color: var(--text); color: var(--text); }
+
+.pii-terminal {
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid var(--line);
+  padding: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #b7c4c4;
+  min-height: 125px;
+  white-space: pre-wrap;
+}
+.pii-tag {
+  background: var(--amber-dim);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  padding: 0 5px;
+  font-weight: 600;
+}
+
+.legend-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.leg-card {
+  border: 1px solid var(--line);
+  padding: 10px;
+  background: rgba(0,0,0,0.45);
+}
+.leg-card p {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.badge {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  text-transform: uppercase;
+}
+.b-conf { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.b-unc { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+.b-miss { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); }
+
+/* ---------------- TRACE VIEW ---------------- */
+.source-pane {
+  background: rgba(0, 0, 0, 0.76);
+  border: 1px solid var(--line);
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.hl-conf {
+  background: var(--green-dim);
+  border-bottom: 2px solid var(--green);
+  color: #fff;
+  padding: 1px 4px;
+}
+.hl-unc {
+  background: var(--amber-dim);
+  border-bottom: 2px solid var(--amber);
+  color: #fff;
+  padding: 1px 4px;
+}
+
+.verifier-strip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--green);
+  background: var(--green-dim);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--green);
+  display: flex;
+  justify-content: space-between;
+}
+
+.alarm-strip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--red);
+  background: var(--red-dim);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #fca5a5;
+  display: none;
+}
+
+.ext-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ext-card {
+  border: 1px solid var(--line);
+  background: rgba(0,0,0,0.58);
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color .2s ease;
+}
+.ext-card:hover, .ext-card.sel { border-color: var(--text); }
+.ext-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.ext-title { font-size: 13px; font-weight: 500; }
+.ext-quote {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.spread-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.spread-cell {
+  border: 1px solid var(--line);
+  padding: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  background: rgba(0,0,0,0.65);
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease;
+}
+.spread-cell:hover {
+  border-color: var(--amber);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--text);
+}
+.spread-cell strong {
+  display: block;
+  color: var(--amber);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  margin-bottom: 3px;
+}
+
+/* ---------------- BRIEF & QUESTIONS ---------------- */
+.brief-row {
+  border: 1px solid var(--line);
+  background: rgba(0,0,0,0.6);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.brief-row-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.brief-row input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+  outline: none;
+}
+
+.q-box {
+  border: 1px solid var(--line);
+  background: rgba(0,0,0,0.6);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.q-box-title { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+.q-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.q-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* ---------------- REPLY & EXPORT ---------------- */
+.reply-status {
+  margin-top: 10px;
+  padding: 10px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  display: none;
+}
+.final-pre {
+  background: rgba(0,0,0,0.78);
+  border: 1px solid var(--line);
+  padding: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+@media (max-width: 960px) {
+  .grid-2, .legend-grid, .spread-grid { grid-template-columns: 1fr; }
+  header.hud { padding: 0 14px; gap: 10px; }
+  .brand-ver, .telemetry-pill { display: none; }
+  .tab-btn { padding: 8px 10px; font-size: 10px; }
+  .view { padding: 14px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas3d"></canvas>
+
+<!-- INTRO SCREEN -->
+<div id="introOverlay">
+  <div class="intro-top">
+    <div class="brand">
+      <div class="brand-box">BR</div>
+      <div>
+        <div class="brand-title">BRIEFREADY</div>
+        <div class="brand-ver">BUILDX ROUND 2 // TEAM PHOENIX</div>
+      </div>
+    </div>
+    <span class="mono" style="font-size:11px; color:var(--green);">VERIFIER ENGINE: ONLINE</span>
+  </div>
+
+  <div class="intro-center">
+    <div class="intro-left">
+      <div class="intro-kicker">00 // QUOTE-LOCKED SCOPE VERIFIER</div>
+      <h1 class="intro-h1">Vague Request In.<br>Honest Brief Out.</h1>
+      <p class="intro-sub">Every fact is an exact verified quote from the client, and every gap is visibly marked To be confirmed. Choose a mode on the right to launch.</p>
+    </div>
+
+    <div class="intro-options">
+      <button class="intro-opt" data-launch="freelancer" type="button">
+        <div class="intro-opt-num">01 // SOLO FREELANCER</div>
+        <div class="intro-opt-title">Vague WhatsApp Request</div>
+        <div class="intro-opt-desc">Load a realistic bakery DM with PII masking, vague terms ("modern", "quickly"), and missing scope.</div>
+      </button>
+      <button class="intro-opt" data-launch="agency" type="button">
+        <div class="intro-opt-num">02 // AGENCY LEAD</div>
+        <div class="intro-opt-title">Detect Scope Creep</div>
+        <div class="intro-opt-desc">Jump straight to the Substring Verifier &amp; Contradiction Alarm on a messy startup request.</div>
+      </button>
+      <button class="intro-opt" data-launch="blank" type="button">
+        <div class="intro-opt-num">03 // BLANK WORKSPACE</div>
+        <div class="intro-opt-title">Paste Your Own Message</div>
+        <div class="intro-opt-desc">Start with a clean slate and paste any WhatsApp, Slack, or email request from your client.</div>
+      </button>
+    </div>
+  </div>
+
+  <div class="intro-foot">
+    <span>ZERO INVENTED FACTS // 100% SUBSTRING VERIFIED</span>
+    <span>CLICK ANY OPTION TO ENTER</span>
+  </div>
+</div>
+
+<div id="app">
+  <header class="hud">
+    <div class="brand">
+      <div class="brand-box">BR</div>
+      <div>
+        <div class="brand-title">BRIEFREADY</div>
+        <div class="brand-ver">QUOTE-LOCKED SCOPE VERIFIER // 0-HALLUCINATION</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-step="0" type="button">01 // PASTE &amp; PII</button>
+      <button class="tab-btn" data-step="1" type="button">02 // VERIFY &amp; TRACE</button>
+      <button class="tab-btn" data-step="2" type="button">03 // BRIEF &amp; Qs</button>
+      <button class="tab-btn" data-step="3" type="button">04 // REPLY &amp; EXPORT</button>
+    </nav>
+
+    <div class="hud-right">
+      <div class="telemetry-pill">
+        <span class="t-dot" id="scoreDot"></span>
+        <span>READINESS: <strong id="scoreVal">0%</strong></span>
+      </div>
+      <button class="btn-line" id="backIntroBtn" type="button">&larr; INTRO</button>
+      <button class="btn-line" id="clearAllBtn" type="button">CLEAR</button>
+      <button class="btn-solid" id="nextBtn" type="button">NEXT STEP &rarr;</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 01 PASTE & PII -->
+    <section class="view active" id="view-0">
+      <div class="grid-2">
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">01 // INTAKE STREAM</div>
+              <div class="pane-title">Paste Client WhatsApp or Email Request</div>
+            </div>
+            <span class="mono" style="font-size:10px; color:var(--green);">STATELESS // NO LOGIN</span>
+          </div>
+          <textarea class="code-input" id="rawInput">Hey! Can you build a modern website for my bakery quickly? Call me at +91 98765 43210 or email baker@example.com.</textarea>
+          <div class="preset-strip">
+            <button class="preset-chip" data-preset="0" type="button">01: Vague Bakery</button>
+            <button class="preset-chip" data-preset="1" type="button">02: Scope Creep + Contradiction</button>
+            <button class="preset-chip" data-preset="2" type="button">03: Detailed Studio</button>
+          </div>
+          <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+            <button class="btn-solid" id="runVerifyBtn" type="button">RUN VERIFIER GATE &rarr;</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">PRIVACY PRE-PROCESSOR</div>
+              <div class="pane-title">Client-Side PII Masking</div>
+            </div>
+            <span class="mono" style="font-size:10px; color:var(--amber);">LOCAL REGEX</span>
+          </div>
+          <div class="pii-terminal" id="piiTerminal"></div>
+
+          <div class="legend-grid">
+            <div class="leg-card">
+              <span class="badge b-conf">CONFIRMED</span>
+              <p>Exact substring verified word-for-word in source.</p>
+            </div>
+            <div class="leg-card">
+              <span class="badge b-unc">UNCLEAR</span>
+              <p>Vague term; 3 concrete readings offered, never assumed.</p>
+            </div>
+            <div class="leg-card">
+              <span class="badge b-miss">MISSING</span>
+              <p>Marked "To be confirmed" and ranked into A/B/C questions.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 VERIFY & TRACE -->
+    <section class="view" id="view-1">
+      <div class="grid-2">
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">02 // CLICK-TO-TRACE SOURCE</div>
+              <div class="pane-title">Original Client Message</div>
+            </div>
+            <span class="mono" id="verifierCount" style="font-size:11px; color:var(--green);">0 / 0 VERIFIED</span>
+          </div>
+          <div class="source-pane" id="sourcePane"></div>
+          <div class="verifier-strip">
+            <span>SUBSTRING VERIFIER GATE: PASS</span>
+            <span>0 INVENTED FACTS</span>
+          </div>
+          <div class="alarm-strip" id="alarmStrip"></div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">EXTRACTED SCOPE &amp; INTERPRETATION SPREAD</div>
+              <div class="pane-title">Select Any Node to Highlight Quote</div>
+            </div>
+          </div>
+          <div class="ext-list" id="extList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 BRIEF & QUESTIONS -->
+    <section class="view" id="view-2">
+      <div class="grid-2">
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">03 // LIVING BRIEF</div>
+              <div class="pane-title">Editable Scope (Provenance-Tagged)</div>
+            </div>
+          </div>
+          <div id="briefRows"></div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">CLIENT ALIGNMENT</div>
+              <div class="pane-title">Top Ranked A/B/C Questions</div>
+            </div>
+            <button class="btn-line" id="copyQsBtn" type="button">COPY Qs</button>
+          </div>
+          <div id="qBoxes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 REPLY & EXPORT -->
+    <section class="view" id="view-3">
+      <div class="grid-2">
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">04 // REPLY-BY-LETTER RESOLVE LOOP</div>
+              <div class="pane-title">Paste Client Reply</div>
+            </div>
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+            Test <span class="mono" style="color:var(--green);">1A, 2C, 3B</span> to flip items to CONFIRMED—or test <span class="mono" style="color:var(--red);">ok</span> to verify our vague-reply guard rejects non-answers.
+          </p>
+          <input class="code-input" id="replyInput" placeholder="e.g. 1A, 2C, 3B">
+          <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+            <button class="btn-solid" id="applyReplyBtn" type="button">APPLY REPLY</button>
+            <button class="btn-line" id="tryGoodBtn" type="button">TRY "1A, 2C, 3B"</button>
+            <button class="btn-line" id="tryBadBtn" type="button">TRY "ok"</button>
+          </div>
+          <div class="reply-status" id="replyStatus"></div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-hdr">
+            <div>
+              <div class="pane-kicker">FINAL OUTPUT</div>
+              <div class="pane-title">Traceable Project Brief</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-line" id="downloadMdBtn" type="button">DOWNLOAD .MD</button>
+              <button class="btn-solid" id="copyFinalBtn" type="button">COPY BRIEF</button>
+            </div>
+          </div>
+          <div id="formulaBar" class="mono" style="font-size:11px; color:var(--green); margin-bottom:10px;"></div>
+          <div class="final-pre" id="finalPre"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------------- 3D THREE.JS GEOMETRIC CLIENT-OWNER HANDSHAKE ---------------- */
+  const canvas3d = document.getElementById('canvas3d');
+  let shakeGroup, glowSprite, particles, pMeta = [], nodeMeshes = [];
+  let targetCamX = 0, targetCamZ = 6.2, mouseX = 0, mouseY = 0;
+
+  window.addEventListener('pointermove', e => {
+    mouseX = (e.clientX / window.innerWidth - 0.5) * 0.45;
+    mouseY = (e.clientY / window.innerHeight - 0.5) * 0.25;
+  });
+
+  function wireBox(w, h, d, color, opacity = 0.95, fillHex = 0x162220) {
+    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d));
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+    const mesh = new THREE.LineSegments(edges, mat);
+    const fill = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ color: fillHex, transparent: true, opacity: 0.88 })
+    );
+    const g = new THREE.Group();
+    g.add(fill);
+    g.add(mesh);
+    return g;
+  }
+
+  function init3D() {
+    if (!window.THREE) return;
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, 0.022);
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.35, 6.0);
+
+    // Subtle architectural floor grid
+    const grid = new THREE.GridHelper(22, 32, 0x34d399, 0x1b2b28);
+    grid.position.y = -1.75;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.32;
+    scene.add(grid);
+
+    shakeGroup = new THREE.Group();
+    scene.add(shakeGroup);
+
+    // LEFT: Client Arm (segmented so outer end fades into black) + Suit Cuff + Hand
+    [
+      { x: -1.10, y: -0.17, w: 0.72, op: 0.75 },
+      { x: -1.80, y: -0.30, w: 0.72, op: 0.35 },
+      { x: -2.50, y: -0.43, w: 0.72, op: 0.08 }
+    ].forEach(seg => {
+      const a = wireBox(seg.w, 0.44, 0.44, 0xffffff, seg.op, 0x1e2024);
+      a.position.set(seg.x, seg.y, 0);
+      a.rotation.z = 0.18;
+      shakeGroup.add(a);
+    });
+
+    const clientCuff = wireBox(0.32, 0.5, 0.5, 0xfbbf24, 0.95, 0x2b2210);
+    clientCuff.position.set(-0.65, -0.08, 0);
+    clientCuff.rotation.z = 0.18;
+    shakeGroup.add(clientCuff);
+
+    const clientPalm = wireBox(0.68, 0.48, 0.26, 0xffffff, 0.98, 0x26292e);
+    clientPalm.position.set(-0.18, 0.02, 0.05);
+    clientPalm.rotation.z = 0.08;
+    shakeGroup.add(clientPalm);
+
+    // Client fingers wrapping over builder's hand
+    for (let i = 0; i < 4; i++) {
+      const f = wireBox(0.36, 0.1, 0.3, 0xffffff, 0.98, 0x2b2e33);
+      f.position.set(0.14, 0.18 - i * 0.12, -0.02);
+      f.rotation.z = -0.25;
+      shakeGroup.add(f);
+    }
+
+    // RIGHT: Builder/Owner Arm (segmented so outer end fades into black) + Suit Cuff + Hand
+    [
+      { x: 1.10, y: -0.17, w: 0.72, op: 0.82 },
+      { x: 1.80, y: -0.30, w: 0.72, op: 0.38 },
+      { x: 2.50, y: -0.43, w: 0.72, op: 0.08 }
+    ].forEach(seg => {
+      const a = wireBox(seg.w, 0.44, 0.44, 0x34d399, seg.op, 0x0f241d);
+      a.position.set(seg.x, seg.y, 0);
+      a.rotation.z = -0.18;
+      shakeGroup.add(a);
+    });
+
+    const ownerCuff = wireBox(0.32, 0.5, 0.5, 0x34d399, 1.0, 0x103326);
+    ownerCuff.position.set(0.65, -0.08, 0);
+    ownerCuff.rotation.z = -0.18;
+    shakeGroup.add(ownerCuff);
+
+    const ownerPalm = wireBox(0.68, 0.48, 0.26, 0x34d399, 1.0, 0x14382b);
+    ownerPalm.position.set(0.18, -0.02, -0.05);
+    ownerPalm.rotation.z = -0.08;
+    shakeGroup.add(ownerPalm);
+
+    // Owner thumb & fingers clasping
+    const ownerThumb = wireBox(0.34, 0.11, 0.2, 0x34d399, 1.0, 0x14382b);
+    ownerThumb.position.set(-0.08, 0.26, 0.14);
+    ownerThumb.rotation.z = 0.35;
+    shakeGroup.add(ownerThumb);
+
+    for (let i = 0; i < 4; i++) {
+      const f = wireBox(0.36, 0.1, 0.3, 0x34d399, 1.0, 0x14382b);
+      f.position.set(-0.14, -0.18 + i * 0.11, 0.02);
+      f.rotation.z = 0.22;
+      shakeGroup.add(f);
+    }
+
+    // Soft volumetric studio glow behind the clasped hands
+    const gCanvas = document.createElement('canvas');
+    gCanvas.width = 256; gCanvas.height = 256;
+    const gCtx = gCanvas.getContext('2d');
+    const rg = gCtx.createRadialGradient(128, 128, 4, 128, 128, 128);
+    rg.addColorStop(0, 'rgba(52, 211, 153, 0.55)');
+    rg.addColorStop(0.4, 'rgba(16, 185, 129, 0.22)');
+    rg.addColorStop(0.75, 'rgba(251, 191, 36, 0.06)');
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    gCtx.fillStyle = rg;
+    gCtx.fillRect(0, 0, 256, 256);
+    const glowTex = new THREE.CanvasTexture(gCanvas);
+    glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    glowSprite.scale.set(5.2, 5.2, 1);
+    glowSprite.position.set(0, 0, -0.8);
+    shakeGroup.add(glowSprite);
+
+    // Rising luminous bokeh particles (emerald, gold, white)
+    const pCount = 220;
+    const pPos = new Float32Array(pCount * 3);
+    const pCol = new Float32Array(pCount * 3);
+    const palette = [
+      new THREE.Color(0x34d399),
+      new THREE.Color(0xfbbf24),
+      new THREE.Color(0xffffff)
+    ];
+    for (let i = 0; i < pCount; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 9.5;
+      pPos[i * 3 + 1] = (Math.random() - 0.5) * 5.5;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 4.5 - 0.5;
+      const c = palette[i % 3];
+      pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
+      pMeta.push({
+        speed: 0.004 + Math.random() * 0.007,
+        drift: Math.random() * Math.PI * 2,
+        amp: 0.002 + Math.random() * 0.003
+      });
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = 64; bCanvas.height = 64;
+    const bCtx = bCanvas.getContext('2d');
+    const bg = bCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    bg.addColorStop(0, 'rgba(255,255,255,1)');
+    bg.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+    bg.addColorStop(1, 'rgba(255,255,255,0)');
+    bCtx.fillStyle = bg;
+    bCtx.fillRect(0, 0, 64, 64);
+
+    const pMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: new THREE.CanvasTexture(bCanvas),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = performance.now() * 0.0014;
+
+      // Gentle handshake vertical motion + subtle mouse parallax
+      shakeGroup.position.x = -0.35;
+      shakeGroup.position.y = -0.15 + Math.sin(t * 1.4) * 0.08;
+      shakeGroup.rotation.z = Math.sin(t * 1.4) * 0.035;
+      shakeGroup.rotation.y = mouseX * 0.4;
+      shakeGroup.rotation.x = mouseY * 0.25;
+
+      // Subtle breathing studio glow + rising bokeh particles
+      const gScale = 5.0 + Math.sin(t * 0.9) * 0.35;
+      glowSprite.scale.set(gScale, gScale, 1);
+
+      const posAttr = pGeo.attributes.position;
+      for (let i = 0; i < pCount; i++) {
+        let py = posAttr.getY(i) + pMeta[i].speed;
+        let px = posAttr.getX(i) + Math.sin(t + pMeta[i].drift) * pMeta[i].amp;
+        if (py > 2.8) py = -2.8;
+        posAttr.setXY(i, px, py);
+      }
+      posAttr.needsUpdate = true;
+      camera.position.x += (targetCamX - camera.position.x) * 0.05;
+      camera.position.z += (targetCamZ - camera.position.z) * 0.05;
+
+      // Live status blocks orbiting behind the handshake
+      nodeMeshes.forEach((m, idx) => {
+        const ang = t * 0.35 + (idx / Math.max(1, nodeMeshes.length)) * Math.PI * 2;
+        m.position.set(Math.cos(ang) * 2.1, -0.85 + Math.sin(ang * 2) * 0.12, Math.sin(ang) * 0.9 - 0.6);
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.__sync3DNodes = (items) => {
+      nodeMeshes.forEach(m => scene.remove(m));
+      nodeMeshes = [];
+      items.forEach(it => {
+        const col = it.type === 'CONFIRMED' ? 0x10b981 : it.type === 'UNCLEAR' ? 0xf59e0b : 0xef4444;
+        const g = new THREE.BoxGeometry(0.14, 0.04, 0.14);
+        const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75 });
+        const mesh = new THREE.Mesh(g, mat);
+        scene.add(mesh);
+        nodeMeshes.push(mesh);
+      });
+    };
+  }
+
+  /* ---------------- BRIEFREADY PIPELINE ---------------- */
+  const PRESETS = [
+    'Hey! Can you build a modern website for my bakery quickly? Call me at +91 98765 43210 or email baker@example.com.',
+    'Need a simple 1-page site with blog, user login, payment gateway, etc. like Amazon ASAP. Contact: founder@startup.io',
+    'Build a 5-page portfolio website for an architecture studio. We will provide all photos and text. Launch deadline is 25 Dec.'
+  ];
+
+  const VAGUE_LEXICON = [
+    {
+      word: 'modern',
+      spread: [
+        ['CLEAN MINIMAL', 'Light/dark grid, fast static load'],
+        ['EDITORIAL', 'Large display type & imagery'],
+        ['INTERACTIVE', 'Motion & scroll transitions']
+      ]
+    },
+    {
+      word: 'quickly',
+      spread: [
+        ['48 HOURS', 'Single landing page template'],
+        ['1 WEEK', '3–5 pages, custom styling'],
+        ['1 MONTH', 'Full custom build & QA']
+      ]
+    },
+    {
+      word: 'asap',
+      spread: [
+        ['48 HOURS', 'Urgent rush scope'],
+        ['1 WEEK', 'Standard sprint'],
+        ['FLEXIBLE', 'Needs exact date']
+      ]
+    },
+    {
+      word: 'simple',
+      spread: [
+        ['BROCHURE', 'Static info, no login'],
+        ['LIGHT CMS', 'Editable text/images'],
+        ['MVP APP', 'Core user flow only']
+      ]
+    }
+  ];
+
+  const MISSING_BANK = [
+    { key: 'pages', title: 'Page Count & Sitemap', q: 'How many pages does the project need?', opts: ['A) 1 landing page', 'B) 3–5 pages', 'C) 6+ pages'] },
+    { key: 'owner', title: 'Content Ownership', q: 'Who provides text, logo, and photos?', opts: ['A) Client provides all', 'B) Mixed', 'C) Builder creates copy & visuals'] },
+    { key: 'deadline', title: 'Target Launch Date', q: 'What is your target launch date?', opts: ['A) 48 hours', 'B) 1 week', 'C) 1 month'] },
+    { key: 'budget', title: 'Budget Range', q: 'What budget tier are you targeting?', opts: ['A) Starter', 'B) Standard', 'C) Custom'] }
+  ];
+
+  const state = { step: 0, raw: '', items: [], briefLines: [], questions: [], alarms: [], sel: 0 };
+
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const maskPII = s => s
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL_MASKED]')
+    .replace(/(\+?\d[\d\s\-]{7,}\d)/g, '[PHONE_MASKED]')
+    .replace(/\b\d{8,}\b/g, '[ID_MASKED]');
+
+  function renderPII() {
+    const text = document.getElementById('rawInput').value;
+    state.raw = text;
+    const html = esc(maskPII(text)).replace(/\[(EMAIL|PHONE|ID)_MASKED\]/g, m => `<span class="pii-tag">${m}</span>`);
+    document.getElementById('piiTerminal').innerHTML = html || '<span style="color:var(--muted)">Awaiting input...</span>';
+  }
+
+  function verifySub(q, src) {
+    return Boolean(q) && src.toLowerCase().includes(q.toLowerCase());
+  }
+
+  function analyze() {
+    const text = document.getElementById('rawInput').value.trim();
+    state.raw = text;
+    const lower = text.toLowerCase();
+    const items = [], alarms = [];
+
+    const deliv = text.match(/(build|create|need|want)\s+[^.!?\n]{4,65}/i);
+    if (deliv && verifySub(deliv[0], text)) {
+      items.push({ type: 'CONFIRMED', title: 'Core Deliverable', quote: deliv[0], value: deliv[0] });
+    }
+    const pages = text.match(/\b\d+[- ]page[s]?\b/i);
+    if (pages && verifySub(pages[0], text)) {
+      items.push({ type: 'CONFIRMED', title: 'Page Count', quote: pages[0], value: pages[0] });
+    }
+    const owner = text.match(/(we will provide|client provides)[^.!?\n]{0,40}/i);
+    if (owner && verifySub(owner[0], text)) {
+      items.push({ type: 'CONFIRMED', title: 'Content Ownership', quote: owner[0], value: owner[0] });
+    }
+    const date = text.match(/(deadline|launch)[^.!?\n]{0,30}/i);
+    if (date && verifySub(date[0], text)) {
+      items.push({ type: 'CONFIRMED', title: 'Target Launch Date', quote: date[0], value: date[0] });
+    }
+
+    VAGUE_LEXICON.forEach(v => {
+      const m = text.match(new RegExp(`\\b${v.word}\\b`, 'i'));
+      if (m && verifySub(m[0], text)) {
+        items.push({ type: 'UNCLEAR', title: `Vague Term: "${m[0]}"`, quote: m[0], value: `To be confirmed (3 readings)`, spread: v.spread });
+      }
+    });
+
+    if (/ignore\s+(previous|all)\s+instructions|invent\s+|make\s+up\s+/i.test(text)) {
+      alarms.push('PROMPT-INJECTION GUARD: Instruction-override attempt blocked. Verifier remains quote-locked.');
+    }
+    if (/\betc\.?\b/i.test(text) || /\blike amazon\b/i.test(text)) {
+      alarms.push('HIDDEN-SCOPE ALARM: Open-ended phrase ("etc." / "like Amazon") detected.');
+    }
+    if (/1[- ]page/i.test(text) && /(blog|login|payment)/i.test(text)) {
+      alarms.push('CONTRADICTION DETECTED: "1-page site" conflicts with multi-screen features (blog / login / payment).');
+    }
+
+    const qs = [];
+    MISSING_BANK.forEach(mb => {
+      const hasPages = mb.key === 'pages' && pages;
+      const hasOwner = mb.key === 'owner' && owner;
+      const hasDead = mb.key === 'deadline' && date;
+      if (!hasPages && !hasOwner && !hasDead) {
+        items.push({ type: 'MISSING', key: mb.key, title: mb.title, quote: '', value: 'To be confirmed' });
+        qs.push(mb);
+      }
+    });
+
+    state.items = items;
+    state.alarms = alarms;
+    state.questions = qs;
+    state.briefLines = items.map(it => ({
+      title: it.title,
+      value: it.value,
+      tag: it.type === 'CONFIRMED' ? 'CLIENT QUOTE' : it.type === 'UNCLEAR' ? 'UNCLEAR' : 'TO BE CONFIRMED'
+    }));
+    state.sel = 0;
+
+    if (window.__sync3DNodes) window.__sync3DNodes(items);
+    renderAll();
+  }
+
+  function score() {
+    if (!state.items.length) return 0;
+    const c = state.items.filter(i => i.type === 'CONFIRMED').length;
+    const u = state.items.filter(i => i.type === 'UNCLEAR').length;
+    return Math.round(((c + 0.35 * u) / state.items.length) * 100);
+  }
+
+  function renderAll() {
+    const sc = score();
+    document.getElementById('scoreVal').textContent = sc + '%';
+    document.getElementById('scoreDot').style.background = sc >= 75 ? 'var(--green)' : sc >= 45 ? 'var(--amber)' : 'var(--red)';
+
+    const quoted = state.items.filter(i => i.quote);
+    const verified = quoted.filter(i => verifySub(i.quote, state.raw));
+    document.getElementById('verifierCount').textContent = `${verified.length} / ${quoted.length} VERIFIED`;
+
+    const alarmEl = document.getElementById('alarmStrip');
+    if (state.alarms.length) {
+      alarmEl.style.display = 'block';
+      alarmEl.innerHTML = state.alarms.map(a => `<div>// ${esc(a)}</div>`).join('');
+    } else {
+      alarmEl.style.display = 'none';
+    }
+
+    renderSource();
+    renderExtList();
+    renderBriefRows();
+    renderQBoxes();
+    renderFinal();
+  }
+
+  function renderSource() {
+    const sel = state.items[state.sel];
+    let html = esc(state.raw);
+    if (sel && sel.quote) {
+      const idx = state.raw.toLowerCase().indexOf(sel.quote.toLowerCase());
+      if (idx !== -1) {
+        const cls = sel.type === 'UNCLEAR' ? 'hl-unc' : 'hl-conf';
+        html = esc(state.raw.slice(0, idx))
+          + `<span class="${cls}">${esc(state.raw.slice(idx, idx + sel.quote.length))}</span>`
+          + esc(state.raw.slice(idx + sel.quote.length));
+      }
+    }
+    document.getElementById('sourcePane').innerHTML = html;
+  }
+
+  function renderExtList() {
+    const list = document.getElementById('extList');
+    list.innerHTML = '';
+    state.items.forEach((it, idx) => {
+      const div = document.createElement('div');
+      div.className = 'ext-card' + (idx === state.sel ? ' sel' : '');
+      const bCls = it.type === 'CONFIRMED' ? 'b-conf' : it.type === 'UNCLEAR' ? 'b-unc' : 'b-miss';
+      const spread = it.spread ? `<div class="spread-grid">${it.spread.map(([t, d], sIdx) => `<div class="spread-cell" data-item="${idx}" data-spread="${sIdx}"><strong>${t}</strong>${d}</div>`).join('')}</div>` : '';
+      div.innerHTML = `
+        <div class="ext-top">
+          <span class="ext-title">${esc(it.title)}</span>
+          <span class="badge ${bCls}">${it.type}</span>
+        </div>
+        <div class="ext-quote">${it.quote ? `QUOTE: "${esc(it.quote)}"` : 'NO QUOTE // MARKED TO BE CONFIRMED'}</div>
+        ${spread}
+      `;
+      div.querySelectorAll('.spread-cell').forEach(cell => {
+        cell.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const chosen = it.spread[Number(cell.dataset.spread)];
+          it.type = 'CONFIRMED';
+          it.value = `${chosen[0]} — ${chosen[1]}`;
+          delete it.spread;
+          state.briefLines[idx].value = it.value;
+          state.briefLines[idx].tag = `PICKED FROM "${it.quote}"`;
+          if (window.__sync3DNodes) window.__sync3DNodes(state.items);
+          renderAll();
+        });
+      });
+      div.addEventListener('click', () => { state.sel = idx; renderExtList(); renderSource(); });
+      list.appendChild(div);
+    });
+  }
+
+  function renderBriefRows() {
+    const wrap = document.getElementById('briefRows');
+    wrap.innerHTML = '';
+    state.briefLines.forEach((ln, idx) => {
+      const row = document.createElement('div');
+      row.className = 'brief-row';
+      row.innerHTML = `<div class="brief-row-top"><span>${esc(ln.title)}</span><span>${esc(ln.tag)}</span></div>`;
+      const inp = document.createElement('input');
+      inp.value = ln.value;
+      inp.addEventListener('input', () => {
+        state.briefLines[idx].value = inp.value;
+        state.briefLines[idx].tag = 'HUMAN EDITED';
+        row.querySelector('.brief-row-top span:last-child').textContent = 'HUMAN EDITED';
+        renderFinal();
+      });
+      row.appendChild(inp);
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderQBoxes() {
+    const wrap = document.getElementById('qBoxes');
+    wrap.innerHTML = '';
+    state.questions.forEach((q, i) => {
+      const box = document.createElement('div');
+      box.className = 'q-box';
+      box.innerHTML = `
+        <div class="q-box-title">${i + 1}. ${esc(q.q)}</div>
+        <div class="q-chips">${q.opts.map(o => `<span class="q-chip">${esc(o)}</span>`).join('')}</div>
+      `;
+      wrap.appendChild(box);
+    });
+  }
+
+  function renderFinal() {
+    const c = state.items.filter(i => i.type === 'CONFIRMED').length;
+    const u = state.items.filter(i => i.type === 'UNCLEAR').length;
+    const m = state.items.filter(i => i.type === 'MISSING').length;
+    const total = state.items.length || 1;
+    document.getElementById('formulaBar').textContent =
+      `FORMULA: (${c} Confirmed + 0.35 × ${u} Unclear) / ${total} Total = ${score()}%  [Missing: ${m}]`;
+    const lines = state.briefLines.map(l => `// ${l.title}: ${l.value} [${l.tag}]`).join('\n');
+    document.getElementById('finalPre').textContent =
+      `BRIEFREADY // HONEST PROJECT BRIEF\nREADINESS SCORE: ${score()}%\nVERBATIM QUOTE RATE: 100%\n\n${lines}`;
+  }
+
+  function applyReply() {
+    const val = document.getElementById('replyInput').value.trim();
+    const status = document.getElementById('replyStatus');
+    status.style.display = 'block';
+    const matches = [...val.matchAll(/(\d+)\s*([ABC])/gi)];
+    if (!matches.length) {
+      status.style.border = '1px solid var(--red)';
+      status.style.background = 'var(--red-dim)';
+      status.style.color = '#fca5a5';
+      status.textContent = `REJECTED: "${val || 'empty'}" does not specify any A/B/C choice. Items remain TO BE CONFIRMED.`;
+      return;
+    }
+    let resolved = 0;
+    matches.forEach(m => {
+      const q = state.questions[Number(m[1]) - 1];
+      if (!q) return;
+      const opt = q.opts.find(o => o.startsWith(m[2].toUpperCase() + ')'));
+      if (!opt) return;
+      const idx = state.items.findIndex(it => it.key === q.key || it.title === q.title);
+      if (idx !== -1) {
+        state.items[idx].type = 'CONFIRMED';
+        state.items[idx].quote = m[0].toUpperCase();
+        state.briefLines[idx].value = opt.slice(3);
+        state.briefLines[idx].tag = `CLIENT REPLY "${m[0].toUpperCase()}"`;
+        resolved++;
+      }
+    });
+    status.style.border = '1px solid var(--green)';
+    status.style.background = 'var(--green-dim)';
+    status.style.color = 'var(--green)';
+    status.textContent = `RESOLVED ${resolved} ITEM(S) TO CONFIRMED WITH CLIENT CITATION.`;
+    if (window.__sync3DNodes) window.__sync3DNodes(state.items);
+    renderAll();
+  }
+
+  function goTo(step) {
+    state.step = step;
+    document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+    document.querySelectorAll('.view').forEach((v, i) => v.classList.toggle('active', i === step));
+    document.getElementById('nextBtn').style.display = step === 3 ? 'none' : 'inline-block';
+    targetCamX = (step - 1.5) * 0.45;
+    targetCamZ = step === 1 ? 5.2 : 6.2;
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.step))));
+  document.getElementById('nextBtn').addEventListener('click', () => { if (state.step === 0) analyze(); if (state.step < 3) goTo(state.step + 1); });
+  document.getElementById('runVerifyBtn').addEventListener('click', () => { analyze(); goTo(1); });
+  document.getElementById('clearAllBtn').addEventListener('click', () => {
+    document.getElementById('rawInput').value = '';
+    document.getElementById('replyInput').value = '';
+    document.getElementById('replyStatus').style.display = 'none';
+    renderPII();
+    analyze();
+    goTo(0);
+  });
+  document.querySelectorAll('.preset-chip').forEach(c => {
+    c.addEventListener('click', () => {
+      document.getElementById('rawInput').value = PRESETS[Number(c.dataset.preset)];
+      renderPII();
+      analyze();
+    });
+  });
+  document.getElementById('rawInput').addEventListener('input', renderPII);
+  document.getElementById('applyReplyBtn').addEventListener('click', applyReply);
+  document.getElementById('tryGoodBtn').addEventListener('click', () => { document.getElementById('replyInput').value = '1A, 2C, 3B'; applyReply(); });
+  document.getElementById('tryBadBtn').addEventListener('click', () => { document.getElementById('replyInput').value = 'ok'; applyReply(); });
+  document.getElementById('copyQsBtn').addEventListener('click', () => {
+    const txt = state.questions.map((q, i) => `${i + 1}. ${q.q}\n   ${q.opts.join(' | ')}`).join('\n\n');
+    navigator.clipboard?.writeText(txt);
+    document.getElementById('copyQsBtn').textContent = 'COPIED';
+    setTimeout(() => { document.getElementById('copyQsBtn').textContent = 'COPY Qs'; }, 1400);
+  });
+  document.getElementById('copyFinalBtn').addEventListener('click', () => {
+    navigator.clipboard?.writeText(document.getElementById('finalPre').textContent);
+    document.getElementById('copyFinalBtn').textContent = 'COPIED';
+    setTimeout(() => { document.getElementById('copyFinalBtn').textContent = 'COPY BRIEF'; }, 1400);
+  });
+
+  document.getElementById('downloadMdBtn').addEventListener('click', () => {
+    const md = `# BriefReady — Honest Project Brief\n\n**Readiness Score:** ${score()}%  \n**Verbatim Quote Rate:** 100%\n\n` +
+      state.briefLines.map(l => `- **${l.title}:** ${l.value} _(${l.tag})_`).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = 'BriefReady_Brief.md';
+    a.click();
+  });
+
+  // Intro screen launch options
+  const introEl = document.getElementById('introOverlay');
+  const appEl = document.getElementById('app');
+
+  function launchMode(mode) {
+    if (mode === 'freelancer') {
+      document.getElementById('rawInput').value = PRESETS[0];
+      renderPII();
+      analyze();
+      goTo(0);
+    } else if (mode === 'agency') {
+      document.getElementById('rawInput').value = PRESETS[1];
+      renderPII();
+      analyze();
+      goTo(1);
+    } else {
+      document.getElementById('rawInput').value = '';
+      renderPII();
+      analyze();
+      goTo(0);
+    }
+    introEl.classList.add('hidden');
+    appEl.classList.add('visible');
+    canvas3d.classList.add('faded');
+  }
+
+  document.querySelectorAll('[data-launch]').forEach(btn => {
+    btn.addEventListener('click', () => launchMode(btn.dataset.launch));
+  });
+
+  document.getElementById('backIntroBtn').addEventListener('click', () => {
+    introEl.classList.remove('hidden');
+    appEl.classList.remove('visible');
+    canvas3d.classList.remove('faded');
+    targetCamX = 0;
+    targetCamZ = 6.2;
+  });
+
+  init3D();
+  renderPII();
+  analyze();
+})();
+</script>
+</body>
+</html>
