@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
 
 interface Props {
   state: BriefReadyState;
@@ -27,6 +28,9 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
 
   const readiness = computeReadiness(state.items);
   const dotColor = readiness >= 75 ? 'var(--green)' : readiness >= 45 ? 'var(--amber)' : 'var(--red)';
+  const confirmedCount = state.items.filter((i) => i.type === 'CONFIRMED').length;
+  const unclearCount = state.items.filter((i) => i.type === 'UNCLEAR').length;
+  const missingCount = state.items.filter((i) => i.type === 'MISSING').length;
 
   const quoted = state.items.filter((i) => i.quote);
   const verifiedCount = quoted.filter((i) => state.raw.toLowerCase().includes(i.quote.toLowerCase())).length;
@@ -138,6 +142,15 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
               <button className="btn-line" type="button" onClick={() => setShowReport(false)}>
                 CLOSE
               </button>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <ReadinessMeter3D
+                value={readiness}
+                confirmed={confirmedCount}
+                unclear={unclearCount}
+                missing={missingCount}
+                compact
+              />
             </div>
             <div className="mono" style={{ fontSize: 12, lineHeight: 1.85, color: '#d2dfdf' }}>
               VERIFICATION MODE : {state.apiMode.toUpperCase()}<br />

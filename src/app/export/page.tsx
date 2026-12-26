@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
+import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
 import {
   analyzeViaBackend,
   computeReadiness,
@@ -592,24 +593,9 @@ export default function ExportPage() {
             </div>
           </div>
 
-          {/* Live Readiness Bar */}
+          {/* Live 3D Readiness Meter */}
           <div style={{ marginBottom: 14 }}>
-            <div className="mono" style={{ fontSize: 11, color: 'var(--green)', display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span>
-                READINESS: {readiness}% ({c} CONFIRMED, {u} UNCLEAR, {m} MISSING)
-              </span>
-              <span>100% VERBATIM</span>
-            </div>
-            <div style={{ height: 6, background: 'rgba(255,255,255,0.1)', width: '100%' }}>
-              <div
-                style={{
-                  height: '100%',
-                  width: `${readiness}%`,
-                  background: readiness >= 75 ? 'var(--green)' : readiness >= 45 ? 'var(--amber)' : 'var(--red)',
-                  transition: 'width .35s ease',
-                }}
-              />
-            </div>
+            <ReadinessMeter3D value={readiness} confirmed={c} unclear={u} missing={m} />
           </div>
 
           {/* Live Scope Radar (Round 3) */}
