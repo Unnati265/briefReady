@@ -41,12 +41,12 @@ export function ReadinessMeter3D({
     const THREE = typeof window !== 'undefined' ? window.THREE : undefined;
     if (!container || !THREE) return;
 
-    const width = container.clientWidth || (meterOnly ? 248 : compact ? 220 : 340);
-    const height = container.clientHeight || (meterOnly ? 200 : compact ? 140 : 210);
+    const width = container.clientWidth || (meterOnly ? 248 : compact ? 420 : 340);
+    const height = container.clientHeight || (meterOnly ? 190 : compact ? 200 : 210);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0, meterOnly ? 6.5 : compact ? 5.2 : 4.8);
+    camera.position.set(0, meterOnly ? 0 : 0.12, meterOnly ? 6.5 : compact ? 5.8 : 4.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -68,7 +68,7 @@ export function ReadinessMeter3D({
     scene.add(rimLight);
 
     const rig = new THREE.Group();
-    rig.position.y = meterOnly ? -0.22 : -0.18;
+    rig.position.y = meterOnly || compact ? -0.22 : -0.18;
     scene.add(rig);
 
     const START_ANGLE = Math.PI * 1.18; // ~212 deg (bottom-left)
@@ -316,50 +316,7 @@ export function ReadinessMeter3D({
         </div>
       )}
 
-      <div style={{ position: 'relative', width: '100%', height: meterOnly ? 190 : compact ? 140 : 195 }}>
-        {/* Watch-dial face branding on full/compact meter (omitted in widget meterOnly mode) */}
-        {!meterOnly && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '31%',
-              transform: 'translate(-50%, -50%)',
-              textAlign: 'center',
-              pointerEvents: 'none',
-              userSelect: 'none',
-              zIndex: 1,
-            }}
-          >
-            <div
-              className="mono"
-              style={{
-                fontSize: compact ? 6.5 : 7.5,
-                fontWeight: 500,
-                letterSpacing: '0.28em',
-                color: accentColor,
-                opacity: 0.85,
-                marginBottom: 2,
-              }}
-            >
-              BRIEFREADY
-            </div>
-            <div
-              className="mono"
-              style={{
-                fontSize: compact ? 8.5 : 10,
-                fontWeight: 600,
-                letterSpacing: '0.2em',
-                color: '#dde7e5',
-                opacity: 0.82,
-                whiteSpace: 'nowrap',
-                textShadow: '0 1px 6px rgba(0,0,0,0.9)',
-              }}
-            >
-              READINESS METER
-            </div>
-          </div>
-        )}
+      <div style={{ position: 'relative', width: '100%', height: meterOnly ? 190 : compact ? 200 : 195 }}>
         <div ref={mountRef} style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }} />
         <div
           style={{

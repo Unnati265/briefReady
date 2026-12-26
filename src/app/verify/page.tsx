@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
+import { VerifierPrism3D } from '@/components/VerifierPrism3D';
 import { analyzeViaBackend, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { analyzeClientRisk } from '@/lib/briefready/riskProfiler';
 
@@ -87,6 +88,11 @@ export default function VerifyPage() {
             <span>ALL QUOTES MATCHED WORD-FOR-WORD</span>
             <span>0 INVENTED FACTS</span>
           </div>
+
+          <VerifierPrism3D
+            status={selected ? selected.type : 'IDLE'}
+            quote={selected?.quote || selected?.title || ''}
+          />
 
           {st.alarms.length > 0 && (
             <div className="alarm-strip">

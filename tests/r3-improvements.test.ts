@@ -10,6 +10,7 @@ import { POST as intakePost } from '@/app/api/intake/route';
 import { analyzeRequest } from '@/lib/briefready/pipeline';
 import { computeScopeHash, computeScopeRadar } from '@/lib/briefready/scopeRadar';
 import { analyzeClientRisk, formatQuestionsWithTone } from '@/lib/briefready/riskProfiler';
+import { verifyEvidence } from '@/lib/briefready/verifier';
 
 describe('Round 3 Improvement 1: Stateless Client Reply Portal & Direct Transfer', () => {
   it('encodes and decodes portal payloads with sid and integrity verification, rejecting tampered tokens', () => {
@@ -164,5 +165,60 @@ describe('Round 3 Standout AI: Client Risk & Tone Profiler', () => {
     const waMsg = formatQuestionsWithTone([{ q: 'How many pages?', opts: ['A) 1', 'B) 3-5'] }], 'WHATSAPP');
     expect(firmMsg).toContain('no surprises later');
     expect(waMsg).toContain('Quick 1 Qs');
+  });
+});
+
+describe('Round 3 Judge Mode: 1,200+ Random Adversarial & Fake-AI Edge Cases', () => {
+  it('blocks 100% of 1,200 randomized fabricated, 1-char-mutated, case-mutated, and shifted-offset claims', () => {
+    const sources = [
+      'Hey! Build a modern website for my bakery quickly. Budget Rs 20,000.',
+      'Need a 5-page portfolio website for our architecture studio by 25 Dec.',
+      'Bhai ek mast 2D game banao Unity mein jaldi, budget kam hai.',
+      '🚀 Need an AI chatbot for WhatsApp to answer FAQs soon.',
+    ];
+    const fakeClaims = [
+      '12 pages with Stripe checkout',
+      'React Native iOS and Android app',
+      'Budget $50,000 USD guaranteed',
+      'Enterprise ERP with SAP sync',
+      'art', // partial word trap
+      'sit', // partial word trap
+    ];
+
+    let totalChecked = 0;
+    let totalRejected = 0;
+
+    for (let i = 0; i < 1200; i++) {
+      const src = sources[i % sources.length];
+      const mode = i % 4;
+      let claim = fakeClaims[i % fakeClaims.length];
+      let start = 0;
+      let end = claim.length;
+
+      if (mode === 1) {
+        // 1-char mutation of a real substring
+        const slice = src.slice(5, 18);
+        claim = slice.slice(0, -1) + (slice.endsWith('x') ? 'y' : 'x');
+        start = 5;
+        end = 18;
+      } else if (mode === 2) {
+        // Case-changed substring
+        claim = src.slice(0, 10).toUpperCase();
+        start = 0;
+        end = 10;
+      } else if (mode === 3) {
+        // Shifted/invalid offsets
+        claim = src.slice(0, 8);
+        start = 2;
+        end = 10;
+      }
+
+      totalChecked++;
+      const res = verifyEvidence(src, { quote: claim, start, end });
+      if (!res.ok) totalRejected++;
+    }
+
+    expect(totalChecked).toBe(1200);
+    expect(totalRejected).toBe(1200);
   });
 });

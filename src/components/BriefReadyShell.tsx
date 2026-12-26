@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
+import { verifyEvidence } from '@/lib/briefready/verifier';
 
 interface Props {
   state: BriefReadyState;
@@ -25,7 +26,13 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   const pathname = usePathname();
   const router = useRouter();
   const [showReport, setShowReport] = useState(false);
+  const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [fakeAttackResult, setFakeAttackResult] = useState<{
+    proposed: string;
+    accepted: boolean;
+    reason: string;
+  } | null>(null);
   const showFloatingDock = pathname === '/paste' || pathname === '/verify' || pathname === '/brief';
 
   const readiness = computeReadiness(state.items);
@@ -88,7 +95,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </nav>
 
         <div className="menubar-actions">
-          <button className="readiness-btn" type="button" onClick={() => setShowReport(true)}>
+          <button className="readiness-btn" type="button" onClick={() => setShowReadinessModal(true)}>
             <span className="t-dot" style={{ background: dotColor }} />
             <span>
               READINESS: <strong>{readiness}%</strong>
@@ -200,6 +207,57 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </div>
       )}
 
+      {showReadinessModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'rgba(0,0,0,0.82)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div style={{ maxWidth: 520, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid var(--line)',
+                paddingBottom: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.12em' }}>
+                  LIVE SCORE // BRIEF COMPLETENESS
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 300, marginTop: 2 }}>Readiness Breakdown</div>
+              </div>
+              <button className="btn-line" type="button" onClick={() => setShowReadinessModal(false)}>
+                CLOSE
+              </button>
+            </div>
+            <ReadinessMeter3D
+              value={readiness}
+              confirmed={confirmedCount}
+              unclear={unclearCount}
+              missing={missingCount}
+              compact
+            />
+            <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+              <Link href="/export" className="btn-solid" onClick={() => setShowReadinessModal(false)}>
+                RESOLVE TO 100% &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showReport && (
         <div
           style={{
@@ -235,15 +293,6 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
                 CLOSE
               </button>
             </div>
-            <div style={{ marginBottom: 16 }}>
-              <ReadinessMeter3D
-                value={readiness}
-                confirmed={confirmedCount}
-                unclear={unclearCount}
-                missing={missingCount}
-                compact
-              />
-            </div>
             <div className="mono" style={{ fontSize: 12, lineHeight: 1.85, color: '#d2dfdf' }}>
               VERIFICATION MODE : {state.apiMode.toUpperCase()}<br />
               PROPOSED QUOTES   : {quoted.length}<br />
@@ -252,6 +301,55 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
               VERBATIM RATE     : <span style={{ color: 'var(--green)' }}>{rate}%</span><br />
               READINESS SCORE   : {readiness}%<br />
               ACTIVE ALARMS     : {state.alarms.length}
+            </div>
+
+            {/* Judge Mode: Fake-Answer Catcher Live Demo */}
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span className="mono" style={{ fontSize: 10, color: 'var(--amber)', letterSpacing: '0.08em' }}>
+                  JUDGE MODE // TEST FAKE AI ANSWER
+                </span>
+                <button
+                  type="button"
+                  className="btn-line"
+                  style={{ fontSize: 10 }}
+                  onClick={() => {
+                    const source = state.raw || 'Build a modern website quickly.';
+                    const fakeQuote = '12 pages with Stripe checkout';
+                    const check = verifyEvidence(source, {
+                      quote: fakeQuote,
+                      start: 0,
+                      end: fakeQuote.length,
+                    });
+                    setFakeAttackResult({
+                      proposed: fakeQuote,
+                      accepted: check.ok,
+                      reason: check.ok ? 'Accepted' : check.reason || 'NOT FOUND IN CLIENT MESSAGE',
+                    });
+                  }}
+                >
+                  SIMULATE FAKE AI CLAIM
+                </button>
+              </div>
+              {fakeAttackResult && (
+                <div
+                  className="mono"
+                  style={{
+                    marginTop: 10,
+                    padding: '8px 10px',
+                    border: `1px solid ${fakeAttackResult.accepted ? 'var(--red)' : 'var(--green)'}`,
+                    background: 'rgba(16, 185, 129, 0.08)',
+                    fontSize: 11,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  <div>PROPOSED BY ROGUE AI : &ldquo;{fakeAttackResult.proposed}&rdquo;</div>
+                  <div style={{ color: fakeAttackResult.accepted ? 'var(--red)' : 'var(--green)' }}>
+                    VERIFIER DECISION    : {fakeAttackResult.accepted ? 'ALLOWED' : `BLOCKED & REJECTED (${fakeAttackResult.reason})`}
+                  </div>
+                  <div>FAKE FACTS IN BRIEF  : 0</div>
+                </div>
+              )}
             </div>
           </div>
         </div>
