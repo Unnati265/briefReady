@@ -9,6 +9,7 @@ import { GET as portalGet, POST as portalPost } from '@/app/api/portal/route';
 import { POST as intakePost } from '@/app/api/intake/route';
 import { analyzeRequest } from '@/lib/briefready/pipeline';
 import { computeScopeHash, computeScopeRadar } from '@/lib/briefready/scopeRadar';
+import { analyzeClientRisk, formatQuestionsWithTone } from '@/lib/briefready/riskProfiler';
 
 describe('Round 3 Improvement 1: Stateless Client Reply Portal & Direct Transfer', () => {
   it('encodes and decodes portal payloads with sid and integrity verification, rejecting tampered tokens', () => {
@@ -139,5 +140,29 @@ describe('Round 3 Improvement 2B: Multimodal /api/intake validation & error guar
       if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
       else delete process.env.GEMINI_API_KEY;
     }
+  });
+});
+
+describe('Round 3 Standout AI: Client Risk & Tone Profiler', () => {
+  it('scores high risk for vague rush requests without budget and formats tone-specific messages', () => {
+    const profile = analyzeClientRisk(
+      'Build a modern website quickly',
+      [
+        { type: 'CONFIRMED', title: 'What to Build', quote: 'website', value: 'website' },
+        { type: 'UNCLEAR', title: 'Vague word: "modern"', quote: 'modern', value: 'Needs clarification' },
+        { type: 'UNCLEAR', title: 'Vague word: "quickly"', quote: 'quickly', value: 'Needs clarification' },
+        { key: 'budget', type: 'MISSING', title: 'Budget', quote: '', value: 'To be confirmed' },
+        { key: 'pages', type: 'MISSING', title: 'Pages', quote: '', value: 'To be confirmed' },
+      ],
+      ['HIDDEN-SCOPE ALARM']
+    );
+    expect(profile.riskLevel).toBe('HIGH');
+    expect(profile.urgency).toBe('RUSH');
+    expect(profile.recommendedTone).toBe('FIRM');
+
+    const firmMsg = formatQuestionsWithTone([{ q: 'How many pages?', opts: ['A) 1', 'B) 3-5'] }], 'FIRM');
+    const waMsg = formatQuestionsWithTone([{ q: 'How many pages?', opts: ['A) 1', 'B) 3-5'] }], 'WHATSAPP');
+    expect(firmMsg).toContain('no surprises later');
+    expect(waMsg).toContain('Quick 1 Qs');
   });
 });

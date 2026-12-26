@@ -3,12 +3,16 @@
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { analyzeViaBackend, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { analyzeClientRisk, formatQuestionsWithTone, type ReplyTone } from '@/lib/briefready/riskProfiler';
 
 export default function BriefPage() {
   const [st, setSt] = useState<BriefReadyState>(() => loadState());
   const [copiedQs, setCopiedQs] = useState(false);
   const [copiedWa, setCopiedWa] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
+  const [toneOverride, setToneOverride] = useState<ReplyTone | null>(null);
+  const risk = analyzeClientRisk(st.raw, st.items, st.alarms);
+  const activeTone: ReplyTone = toneOverride ?? risk.recommendedTone;
 
   useEffect(() => {
     const cur = loadState();
@@ -38,8 +42,7 @@ export default function BriefPage() {
   }
 
   function copyWhatsApp() {
-    const body = st.questions.map((q, i) => `${i + 1}. ${q.q}\n${q.opts.join('  |  ')}`).join('\n\n');
-    const wa = `Hi! Quick questions so we can lock scope accurately (just reply like "1A, 2B"):\n\n${body}`;
+    const wa = formatQuestionsWithTone(st.questions, activeTone);
     navigator.clipboard?.writeText(wa);
     setCopiedWa(true);
     setTimeout(() => setCopiedWa(false), 1400);
@@ -163,6 +166,28 @@ export default function BriefPage() {
               <button className="btn-line" type="button" onClick={copyQuestions}>
                 {copiedQs ? 'COPIED' : 'COPY Qs'}
               </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+            <span className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
+              REPLY TONE ({risk.riskLevel} RISK):
+            </span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['WARM', 'FIRM', 'WHATSAPP'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="preset-chip"
+                  style={{
+                    borderColor: activeTone === t ? 'var(--green)' : 'var(--line)',
+                    color: activeTone === t ? 'var(--green)' : 'var(--muted)',
+                  }}
+                  onClick={() => setToneOverride(t)}
+                >
+                  {t === 'WHATSAPP' ? 'SHORT WA' : t}
+                </button>
+              ))}
             </div>
           </div>
 

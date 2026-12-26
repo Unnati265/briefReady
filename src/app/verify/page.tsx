@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { analyzeViaBackend, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { analyzeClientRisk } from '@/lib/briefready/riskProfiler';
 
 export default function VerifyPage() {
   const [st, setSt] = useState<BriefReadyState>(() => loadState());
@@ -19,6 +20,7 @@ export default function VerifyPage() {
   const quoted = st.items.filter((i) => i.quote);
   const verified = quoted.filter((i) => st.raw.toLowerCase().includes(i.quote.toLowerCase()));
   const selected = st.items[sel];
+  const risk = analyzeClientRisk(st.raw, st.items, st.alarms);
 
   let before = st.raw;
   let match = '';
@@ -102,6 +104,36 @@ export default function VerifyPage() {
               <div className="pane-title">Select Any Node to Highlight Quote</div>
             </div>
           </div>
+
+          {st.items.length > 0 && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: '10px 12px',
+                border: '1px solid var(--line)',
+                borderLeft: `3px solid ${
+                  risk.riskLevel === 'HIGH' ? 'var(--red)' : risk.riskLevel === 'MEDIUM' ? 'var(--amber)' : 'var(--green)'
+                }`,
+                background: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="mono" style={{ fontSize: 10, color: 'var(--text)', letterSpacing: '0.08em' }}>
+                  CLIENT RISK PROFILER // SCORE {risk.riskScore}/100 &nbsp;|&nbsp; URGENCY: {risk.urgency}
+                </span>
+                <span
+                  className={`badge ${
+                    risk.riskLevel === 'HIGH' ? 'b-miss' : risk.riskLevel === 'MEDIUM' ? 'b-unc' : 'b-conf'
+                  }`}
+                >
+                  {risk.riskLevel} RISK • {risk.recommendedTone} TONE
+                </span>
+              </div>
+              <div className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 6, lineHeight: 1.5 }}>
+                {risk.signals.join(' • ')}
+              </div>
+            </div>
+          )}
 
           <div className="ext-list">
             {st.items.map((it, idx) => {

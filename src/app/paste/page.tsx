@@ -17,11 +17,16 @@ export default function PastePage() {
   const [st, setSt] = useState<BriefReadyState>(() => loadState());
   const [running, setRunning] = useState(false);
   const [intakeStatus, setIntakeStatus] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [activeIntake, setActiveIntake] = useState<'screenshot' | 'voice_upload' | 'voice_record' | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
   const reqSeq = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     const cur = loadState();
@@ -63,13 +68,16 @@ export default function PastePage() {
     }
   }
 
-  async function handleMediaUpload(file: File | undefined) {
+  async function handleMediaUpload(
+    file: File | undefined,
+    sourceKind: 'screenshot' | 'voice_upload' | 'voice_record'
+  ) {
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
       setIntakeStatus({ ok: false, msg: 'File is over 4 MB. Please upload a screenshot or voice note under 4 MB.' });
       return;
     }
-    setUploading(true);
+    setActiveIntake(sourceKind);
     setIntakeStatus(null);
     try {
       const fd = new FormData();
@@ -87,11 +95,67 @@ export default function PastePage() {
         ok: true,
         msg: `${data.sourceType === 'voice_note' ? 'VOICE TRANSCRIPT' : 'SCREENSHOT OCR'} LOCKED AS SOURCE — VERIFYING QUOTES...`,
       });
-      await handleTextChange(data.text);
+      handleTextChange(data.text, true);
     } catch {
       setIntakeStatus({ ok: false, msg: 'Network error while uploading media.' });
     } finally {
-      setUploading(false);
+      setActiveIntake(null);
+    }
+  }
+
+  async function toggleVoiceRecording() {
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop();
+      setRecording(false);
+      if (recTimerRef.current) clearInterval(recTimerRef.current);
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setIntakeStatus({ ok: false, msg: 'Live microphone recording is not supported in this browser.' });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+        .find((t) => MediaRecorder.isTypeSupported(t));
+      const recorder = preferred
+        ? new MediaRecorder(stream, { mimeType: preferred, audioBitsPerSecond: 32000 })
+        : new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recTimerRef.current) clearInterval(recTimerRef.current);
+        const rawType = (recorder.mimeType || preferred || 'audio/webm').split(';')[0].trim().toLowerCase();
+        const cleanType = rawType === 'video/webm' ? 'audio/webm' : rawType;
+        const ext = cleanType.includes('mp4') ? 'm4a' : cleanType.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(chunksRef.current, { type: cleanType });
+        if (blob.size === 0) {
+          setIntakeStatus({ ok: false, msg: 'No audio captured. Please speak for at least 1 second and check your mic.' });
+          return;
+        }
+        const file = new File([blob], `live-voice-note.${ext}`, { type: cleanType });
+        handleMediaUpload(file, 'voice_record');
+      };
+      recorderRef.current = recorder;
+      setRecSeconds(0);
+      setRecording(true);
+      setIntakeStatus({ ok: true, msg: 'RECORDING VOICE NOTE — SPEAK NOW, THEN CLICK STOP REC...' });
+      recTimerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
+      recorder.start(250);
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      const msg =
+        name === 'NotFoundError' || name === 'DevicesNotFoundError'
+          ? 'No microphone detected on this device. Use UPLOAD VOICE NOTE instead.'
+          : name === 'NotAllowedError' || name === 'PermissionDeniedError'
+            ? 'Microphone permission denied. Allow mic access in browser site settings.'
+            : `Could not start recording (${name || 'mic error'}). Use UPLOAD VOICE NOTE instead.`;
+      setIntakeStatus({ ok: false, msg });
     }
   }
 
@@ -171,30 +235,43 @@ export default function PastePage() {
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 style={{ display: 'none' }}
-                onChange={(e) => handleMediaUpload(e.target.files?.[0])}
+                onChange={(e) => handleMediaUpload(e.target.files?.[0], 'screenshot')}
               />
               <input
                 ref={audioInputRef}
                 type="file"
                 accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4"
                 style={{ display: 'none' }}
-                onChange={(e) => handleMediaUpload(e.target.files?.[0])}
+                onChange={(e) => handleMediaUpload(e.target.files?.[0], 'voice_upload')}
               />
               <button
                 className="btn-line"
                 type="button"
-                disabled={uploading}
+                disabled={activeIntake !== null || recording}
                 onClick={() => imgInputRef.current?.click()}
               >
-                {uploading ? 'READING...' : 'UPLOAD SCREENSHOT'}
+                {activeIntake === 'screenshot' ? 'READING...' : 'UPLOAD SCREENSHOT'}
               </button>
               <button
                 className="btn-line"
                 type="button"
-                disabled={uploading}
+                disabled={activeIntake !== null || recording}
                 onClick={() => audioInputRef.current?.click()}
               >
-                {uploading ? 'READING...' : 'UPLOAD VOICE NOTE'}
+                {activeIntake === 'voice_upload' ? 'READING...' : 'UPLOAD VOICE NOTE'}
+              </button>
+              <button
+                className={recording ? 'btn-solid' : 'btn-line'}
+                type="button"
+                disabled={activeIntake !== null}
+                style={recording ? { background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' } : undefined}
+                onClick={toggleVoiceRecording}
+              >
+                {recording
+                  ? `STOP REC (0:${String(recSeconds).padStart(2, '0')})`
+                  : activeIntake === 'voice_record'
+                    ? 'TRANSCRIBING...'
+                    : 'RECORD VOICE'}
               </button>
             </div>
           </div>

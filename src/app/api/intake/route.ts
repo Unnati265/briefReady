@@ -33,7 +33,8 @@ const EXT_MIME_MAP: Record<string, string> = {
 };
 
 function resolveMimeType(file: File): string {
-  const raw = (file.type || '').toLowerCase();
+  const raw = (file.type || '').split(';')[0].trim().toLowerCase();
+  if (raw === 'video/webm') return 'audio/webm';
   if (raw && raw !== 'application/octet-stream') return raw;
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   return EXT_MIME_MAP[ext] || raw;
@@ -99,6 +100,11 @@ export async function POST(request: Request) {
           ],
         },
       ],
+      config: {
+        temperature: 0,
+        maxOutputTokens: 512,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
     });
 
     const text = (response.text || '').trim();
