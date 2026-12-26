@@ -33,6 +33,8 @@ export interface BriefReadyState {
   alarms: string[];
   apiMode: string;
   mcqPicks?: Record<number, string>;
+  portalSid?: string;
+  clientNote?: string;
 }
 
 export const PRESETS = [

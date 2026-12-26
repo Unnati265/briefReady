@@ -379,3 +379,51 @@ textarea.code-input:focus, input.code-input:focus { border-color: var(--green); 
   .brand-ver, .telemetry-pill { display: none; }
   main.workspace { padding: 14px; }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header.hud,
+  .menubar,
+  .no-print {
+    display: none !important;
+  }
+
+  main.workspace,
+  .app-shell {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .pane {
+    background: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+    color: #111827 !important;
+  }
+
+  .print-card {
+    background: #f9fafb !important;
+    border-color: #d1d5db !important;
+    color: #111827 !important;
+    break-inside: avoid;
+  }
+
+  .print-muted {
+    color: #4b5563 !important;
+  }
+
+  .print-quote {
+    color: #1f2937 !important;
+  }
+}

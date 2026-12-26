@@ -15,7 +15,11 @@ export default function PastePage() {
   const router = useRouter();
   const [st, setSt] = useState<BriefReadyState>(() => loadState());
   const [running, setRunning] = useState(false);
+  const [intakeStatus, setIntakeStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
   const reqSeq = useRef(0);
+  const imgInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const cur = loadState();
@@ -42,6 +46,38 @@ export default function PastePage() {
       router.push('/verify');
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function handleMediaUpload(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setIntakeStatus({ ok: false, msg: 'File is over 4 MB. Please upload a screenshot or voice note under 4 MB.' });
+      return;
+    }
+    setUploading(true);
+    setIntakeStatus(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/intake', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({} as Record<string, string>));
+      if (!res.ok) {
+        setIntakeStatus({
+          ok: false,
+          msg: data.message || (res.status === 413 ? 'File too large (max 4 MB).' : 'Could not extract text from file.'),
+        });
+        return;
+      }
+      setIntakeStatus({
+        ok: true,
+        msg: `${data.sourceType === 'voice_note' ? 'VOICE TRANSCRIPT' : 'SCREENSHOT OCR'} LOCKED AS SOURCE — VERIFYING QUOTES...`,
+      });
+      await handleTextChange(data.text);
+    } catch {
+      setIntakeStatus({ ok: false, msg: 'Network error while uploading media.' });
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -85,7 +121,81 @@ export default function PastePage() {
             <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[4])}>
               05: AI Chatbot
             </button>
+            <button
+              className="preset-chip"
+              type="button"
+              onClick={() =>
+                handleTextChange(
+                  'Bhai ek mast 5 page ki website banao jaldi, bakery ke liye. Budget sasta chahiye.'
+                )
+              }
+            >
+              06: Hinglish Chat
+            </button>
           </div>
+
+          {/* Multimodal Intake: Screenshot OCR & Voice Note */}
+          <div
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              border: '1px dashed var(--line)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
+              MULTIMODAL INTAKE // SCREENSHOT OCR OR VOICE NOTE
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                ref={imgInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                style={{ display: 'none' }}
+                onChange={(e) => handleMediaUpload(e.target.files?.[0])}
+              />
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4"
+                style={{ display: 'none' }}
+                onChange={(e) => handleMediaUpload(e.target.files?.[0])}
+              />
+              <button
+                className="btn-line"
+                type="button"
+                disabled={uploading}
+                onClick={() => imgInputRef.current?.click()}
+              >
+                {uploading ? 'READING...' : 'UPLOAD SCREENSHOT'}
+              </button>
+              <button
+                className="btn-line"
+                type="button"
+                disabled={uploading}
+                onClick={() => audioInputRef.current?.click()}
+              >
+                {uploading ? 'READING...' : 'UPLOAD VOICE NOTE'}
+              </button>
+            </div>
+          </div>
+
+          {intakeStatus && (
+            <div
+              className="mono"
+              style={{
+                marginTop: 8,
+                fontSize: 11,
+                color: intakeStatus.ok ? 'var(--green)' : 'var(--amber)',
+              }}
+            >
+              {intakeStatus.msg}
+            </div>
+          )}
 
           <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
             <button className="btn-solid" type="button" onClick={handleRunVerify} disabled={running}>

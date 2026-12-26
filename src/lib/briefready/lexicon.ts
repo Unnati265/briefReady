@@ -206,4 +206,57 @@ export const VAGUE_LEXICON: LexiconEntry[] = [
     ],
     questionTemplate: 'What exact budget range does "{quote}" correspond to?',
   },
+  // Hinglish / code-mixed vague terms
+  {
+    id: 'lex-jaldi',
+    term: 'jaldi',
+    patterns: [/\b(?:jaldi|fatafat)\b/gi],
+    category: 'timeline',
+    blocking: 'high',
+    interpretations: [
+      { key: 'A', text: 'Within 48 hours (rush delivery)' },
+      { key: 'B', text: 'Within 1 week' },
+      { key: 'C', text: 'Within 2 weeks' },
+    ],
+    questionTemplate: 'What exact launch date does "{quote}" mean?',
+  },
+  {
+    id: 'lex-mast',
+    term: 'mast',
+    patterns: [/\b(?:mast|badhiya|sahi)\b/gi],
+    category: 'design',
+    blocking: 'medium',
+    interpretations: [
+      { key: 'A', text: 'Clean minimal layout with strong typography' },
+      { key: 'B', text: 'Bold visual showcase with custom animations' },
+      { key: 'C', text: 'Match 2–3 reference websites you share' },
+    ],
+    questionTemplate: 'Which visual style best matches "{quote}" — can you share 2 reference links?',
+  },
+  {
+    id: 'lex-sasta',
+    term: 'sasta',
+    patterns: [/\b(?:sasta|kam\s+budget)\b/gi],
+    category: 'budget',
+    blocking: 'high',
+    interpretations: [
+      { key: 'A', text: 'Starter / lean template build (under ₹15,000 / $250)' },
+      { key: 'B', text: 'Phased MVP (core page first, extras later)' },
+      { key: 'C', text: 'Fixed budget cap — please share exact amount' },
+    ],
+    questionTemplate: 'What exact budget ceiling does "{quote}" mean?',
+  },
+  {
+    id: 'lex-chota',
+    term: 'chota sa',
+    patterns: [/\b(?:chota\s+sa|simple\s+sa)\b/gi],
+    category: 'deliverable',
+    blocking: 'high',
+    interpretations: [
+      { key: 'A', text: '1–3 static info pages with contact/WhatsApp button' },
+      { key: 'B', text: 'Light CMS so text & photos can be updated' },
+      { key: 'C', text: 'Single core workflow MVP without secondary features' },
+    ],
+    questionTemplate: 'How many pages and features should "{quote}" include?',
+  },
 ];

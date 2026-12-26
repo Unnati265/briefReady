@@ -35,7 +35,7 @@ interface CandidatePattern {
 }
 
 const REQUEST_INTENT_RE =
-  /\b(build|create|make|design|develop|need|want|looking for|website|site|app|logo|landing page|store|portal|dashboard|form|blog|login|payment|page|pages|budget|deadline|launch|redesign|revamp|fix|setup|set up|quote|project|help me)\b/i;
+  /\b(build|create|make|design|develop|need|want|looking for|banao|banana\s+hai|banwana|chahiye|karna\s+hai|website|site|app|logo|landing page|store|portal|dashboard|form|blog|login|payment|page|pages|budget|deadline|launch|redesign|revamp|fix|setup|set up|quote|project|help me)\b/i;
 
 const PURE_GREETING_RE =
   /^\s*(?:hi+|hello+|hey+(?:\s+there)?|good\s+(?:morning|afternoon|evening)|namaste|yo|sup|greetings|thanks?(?:\s+you)?|ok(?:ay)?|test(?:ing)?|ping|how\s+are\s+you|anyone\s+there)[!.,?\s]*$/i;
@@ -50,11 +50,11 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
     regex:
       /\b(?:e-?commerce\s+store(?:front)?|online\s+store|landing\s+page|portfolio\s+website|web\s+portal|web\s+app(?:lication)?|mobile\s+app|ios\s+app|android\s+app|brand\s+identity|2d\s+game|3d\s+game|puzzle\s+game|game|promo\s+video|youtube\s+video|video|reels?|animation|chatbot|whatsapp\s+bot|ai\s+agent|automation|website|web\s+site|site|app|logo|dashboard|brochure|storefront)\b/gi,
   },
-  // Explicit page count / design scope (supports both digits like "2 pages" and words like "two pages")
+  // Explicit page count / design scope (supports digits, English words, and Hinglish page numbers)
   {
     category: 'design',
     regex:
-      /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*[- ]pages?|single[- ]page|dark\s+mode|light\s+mode)\b/gi,
+      /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|ek|do|teen|chaar|paanch)\s*[- ]pages?|single[- ]page|dark\s+mode|light\s+mode)\b/gi,
   },
   // Explicit features
   {

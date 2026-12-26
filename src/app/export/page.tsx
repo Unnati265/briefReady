@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import {
   analyzeViaBackend,
@@ -10,6 +10,8 @@ import {
   saveState,
   type BriefReadyState,
 } from '@/lib/briefready/clientStore';
+import { decodeReplyCode, encodePortalPayload, type PortalReplyBundle } from '@/lib/briefready/portal';
+import { computeScopeRadar } from '@/lib/briefready/scopeRadar';
 
 const VAGUE_FILLERS = /^(ok(?:ay)?|yes|yep|yeah|no|nah|cool|fine|sure|thanks?|thank you|sounds good|got it)[!.\s]*$/i;
 
@@ -20,17 +22,152 @@ export default function ExportPage() {
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedRem, setCopiedRem] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedTradeoff, setCopiedTradeoff] = useState(false);
   const [briefFilter, setBriefFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const mcqPicks = st.mcqPicks ?? {};
+  const stRef = useRef(st);
+  stRef.current = st;
+  const lastBundleRef = useRef<string>('');
+
+  function makePortalSid(): string {
+    return `br_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+  }
+
+  const applyPortalBundle = useCallback((bundle: PortalReplyBundle, sourceLabel: string) => {
+    const sig = JSON.stringify(bundle);
+    if (sig === lastBundleRef.current) return false;
+    const cur = stRef.current;
+    const nextItems = [...cur.items];
+    const nextLines = [...cur.briefLines];
+    const newPicks = { ...(cur.mcqPicks ?? {}) };
+    let resolved = 0;
+    let skippedVague = 0;
+
+    for (const [idxStr, ans] of Object.entries(bundle.answers || {})) {
+      const qIdx = Number(idxStr);
+      const q = cur.questions[qIdx];
+      if (!q || !ans?.text) continue;
+      if (!ans.letter && VAGUE_FILLERS.test(ans.text.trim())) {
+        skippedVague++;
+        continue;
+      }
+      const opt = ans.letter ? q.opts.find((o) => o.startsWith(ans.letter + ')')) : undefined;
+      const idx = nextItems.findIndex((it) => it.id === q.key || it.key === q.key || it.title === q.title);
+      if (idx === -1) continue;
+
+      if (ans.letter && opt) {
+        nextItems[idx] = { ...nextItems[idx], type: 'CONFIRMED', quote: `CLIENT PORTAL "${qIdx + 1}${ans.letter}"` };
+        delete nextItems[idx].spread;
+        if (nextLines[idx]) {
+          nextLines[idx] = { ...nextLines[idx], value: opt.slice(3), tag: `CLIENT PORTAL "${qIdx + 1}${ans.letter}"` };
+        }
+        newPicks[qIdx] = ans.letter;
+        resolved++;
+      } else {
+        nextItems[idx] = { ...nextItems[idx], type: 'CONFIRMED', quote: `CLIENT PORTAL: "${ans.text}"` };
+        delete nextItems[idx].spread;
+        if (nextLines[idx]) {
+          nextLines[idx] = { ...nextLines[idx], value: ans.text, tag: 'CLIENT PORTAL' };
+        }
+        newPicks[qIdx] = 'CUSTOM';
+        resolved++;
+      }
+    }
+
+    const noteText = typeof bundle.note === 'string' && bundle.note.trim() ? bundle.note.trim() : cur.clientNote;
+    if (resolved > 0 || (noteText && noteText !== cur.clientNote)) {
+      lastBundleRef.current = sig;
+      const updated: BriefReadyState = {
+        ...cur,
+        items: nextItems,
+        briefLines: nextLines,
+        mcqPicks: newPicks,
+        ...(noteText ? { clientNote: noteText } : {}),
+      };
+      saveState(updated);
+      setSt(updated);
+      setStatus({
+        ok: true,
+        msg:
+          `${sourceLabel}: ${resolved} ANSWER(S) APPLIED` +
+          (noteText ? ' + CLIENT NOTE SAVED' : '') +
+          (skippedVague ? ` (${skippedVague} vague skipped)` : '') +
+          '!',
+      });
+      return true;
+    }
+    return false;
+  }, []);
 
   useEffect(() => {
     const cur = loadState();
+    if (!cur.portalSid) {
+      cur.portalSid = makePortalSid();
+      saveState(cur);
+    }
     setSt(cur);
     if (cur.raw && cur.items.length === 0) {
-      analyzeViaBackend(cur.raw).then(setSt).catch(() => {});
+      analyzeViaBackend(cur.raw)
+        .then((analyzed) => {
+          const withSid = { ...analyzed, portalSid: cur.portalSid || makePortalSid() };
+          saveState(withSid);
+          setSt(withSid);
+        })
+        .catch(() => {});
     }
   }, []);
+
+  // Direct Answer Transfer: BroadcastChannel + localStorage + /api/portal polling
+  useEffect(() => {
+    const sid = st.portalSid;
+    if (!sid || typeof window === 'undefined') return;
+
+    // Check localStorage immediately
+    try {
+      const saved = localStorage.getItem(`briefready_portal_reply_${sid}`);
+      if (saved) applyPortalBundle(JSON.parse(saved) as PortalReplyBundle, 'DIRECT SYNC');
+    } catch {}
+
+    let ch: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      ch = new BroadcastChannel('briefready_portal_sync');
+      ch.onmessage = (ev) => {
+        if (ev.data?.sid === sid && ev.data?.bundle) {
+          applyPortalBundle(ev.data.bundle as PortalReplyBundle, 'DIRECT LIVE SYNC');
+        }
+      };
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === `briefready_portal_reply_${sid}` && ev.newValue) {
+        try {
+          applyPortalBundle(JSON.parse(ev.newValue) as PortalReplyBundle, 'DIRECT LIVE SYNC');
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/portal?sid=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { found?: boolean; bundle?: PortalReplyBundle };
+        if (data.found && data.bundle) {
+          applyPortalBundle(data.bundle, 'DIRECT PHONE/REMOTE SYNC');
+        }
+      } catch {}
+    };
+    poll();
+    const timer = setInterval(poll, 3000);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('storage', onStorage);
+      ch?.close();
+    };
+  }, [st.portalSid, applyPortalBundle]);
 
   function resolveItem(
     nextItems: BriefReadyState['items'],
@@ -142,6 +279,12 @@ export default function ExportPage() {
     const newPicks = { ...mcqPicks };
     let resolved = 0;
 
+    // 0. Verified Client Reply Portal code (BR3:...)
+    const portalBundle = decodeReplyCode(val);
+    if (portalBundle && applyPortalBundle(portalBundle, 'VERIFIED CLIENT PORTAL CODE')) {
+      return;
+    }
+
     // 1. Shorthand codes like "1A, 2C, 3B"
     const codeMatches = [...val.matchAll(/(\d+)\s*([ABC])/gi)];
     for (const m of codeMatches) {
@@ -236,6 +379,14 @@ export default function ExportPage() {
   const m = st.items.filter((i) => i.type === 'MISSING').length;
   const total = st.items.length || 1;
   const readiness = computeReadiness(st.items);
+  const radar = computeScopeRadar(st.raw, st.items, st.briefLines);
+
+  const portalUrl =
+    typeof window !== 'undefined' && st.questions.length > 0
+      ? `${window.location.origin}/reply?p=${encodeURIComponent(
+          encodePortalPayload(st.raw, st.questions, 'Project Brief Clarification', st.portalSid)
+        )}`
+      : '';
 
   const finalText =
     `PROJECT BRIEF\nReadiness: ${readiness}% | Verified Sources: 100%\n\n` +
@@ -304,6 +455,24 @@ export default function ExportPage() {
               <button className="btn-line" type="button" onClick={copyRemaining}>
                 {copiedRem ? 'COPIED REMAINING' : `COPY ${remainingQuestions.length} REMAINING Qs`}
               </button>
+            )}
+            {portalUrl && (
+              <>
+                <button
+                  className="btn-line"
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(portalUrl);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 1500);
+                  }}
+                >
+                  {copiedLink ? 'COPIED PORTAL LINK!' : 'COPY CLIENT REPLY LINK'}
+                </button>
+                <a className="btn-line" href={portalUrl} target="_blank" rel="noopener noreferrer">
+                  PREVIEW PORTAL &rarr;
+                </a>
+              </>
             )}
           </div>
 
@@ -442,6 +611,72 @@ export default function ExportPage() {
               />
             </div>
           </div>
+
+          {/* Live Scope Radar (Round 3) */}
+          <div
+            style={{
+              marginBottom: 14,
+              padding: '10px 12px',
+              border: `1px solid ${radar.warnings.length ? 'var(--amber)' : 'var(--line)'}`,
+              background: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.08em' }}>
+                SCOPE RADAR // ~{radar.estimatedDaysMin}–{radar.estimatedDaysMax} DAYS EST.
+              </span>
+              <span
+                className={`badge ${
+                  radar.complexity === 'Heavy' ? 'b-miss' : radar.complexity === 'Standard' ? 'b-unc' : 'b-conf'
+                }`}
+              >
+                {radar.complexity.toUpperCase()} SCOPE
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {radar.factors.map((f, idx) => (
+                <span key={idx} className="mono" style={{ fontSize: 10, color: '#cbd5d5', border: '1px solid var(--line)', padding: '2px 6px' }}>
+                  +{f.deltaDays}d {f.label}
+                </span>
+              ))}
+            </div>
+            {radar.warnings.map((w, i) => (
+              <div key={i} className="mono" style={{ marginTop: 8, fontSize: 10.5, color: 'var(--amber)' }}>
+                {w}
+              </div>
+            ))}
+            {radar.tradeoffPrompt && (
+              <button
+                type="button"
+                className="btn-line"
+                style={{ marginTop: 8, fontSize: 10 }}
+                onClick={() => {
+                  navigator.clipboard?.writeText(radar.tradeoffPrompt || '');
+                  setCopiedTradeoff(true);
+                  setTimeout(() => setCopiedTradeoff(false), 1400);
+                }}
+              >
+                {copiedTradeoff ? 'COPIED TRADE-OFF MSG!' : 'COPY POLITE TRADE-OFF PROMPT'}
+              </button>
+            )}
+          </div>
+
+          {st.clientNote && (
+            <div
+              style={{
+                marginBottom: 12,
+                padding: '10px 12px',
+                border: '1px solid var(--green)',
+                borderLeft: '3px solid var(--green)',
+                background: 'rgba(27, 138, 90, 0.1)',
+              }}
+            >
+              <div className="mono" style={{ fontSize: 10, color: 'var(--green)', marginBottom: 4 }}>
+                CLIENT NOTE (DIRECT FROM PORTAL)
+              </div>
+              <div style={{ fontSize: 13, lineHeight: 1.45 }}>{st.clientNote}</div>
+            </div>
+          )}
 
           {/* Filter Pills */}
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>

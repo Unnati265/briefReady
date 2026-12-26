@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decodePortalPayload,
+  decodeReplyCode,
+  encodePortalPayload,
+  encodeReplyCode,
+} from '@/lib/briefready/portal';
+import { GET as portalGet, POST as portalPost } from '@/app/api/portal/route';
+import { POST as intakePost } from '@/app/api/intake/route';
+import { analyzeRequest } from '@/lib/briefready/pipeline';
+import { computeScopeHash, computeScopeRadar } from '@/lib/briefready/scopeRadar';
+
+describe('Round 3 Improvement 1: Stateless Client Reply Portal & Direct Transfer', () => {
+  it('encodes and decodes portal payloads with sid and integrity verification, rejecting tampered tokens', () => {
+    const token = encodePortalPayload(
+      'Build a modern website quickly',
+      [{ key: 'pages', title: 'Page list', q: 'How many pages?', opts: ['A) 1 page', 'B) 3 to 5 pages'] }],
+      'Bakery Website',
+      'br_test123'
+    );
+    const decoded = decodePortalPayload(token);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.sid).toBe('br_test123');
+    expect(decoded?.projectTitle).toBe('Bakery Website');
+    expect(decoded?.questions).toHaveLength(1);
+
+    const tampered = token.slice(0, -2) + 'xx';
+    expect(decodePortalPayload(tampered)).toBeNull();
+  });
+
+  it('transfers answers and client note directly via /api/portal POST and GET', async () => {
+    const sid = 'br_direct_sync_1';
+    const postReq = new Request('http://localhost:3000/api/portal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sid,
+        bundle: {
+          v: 1,
+          answers: { 0: { letter: 'B', text: '3 to 5 pages' } },
+          note: 'Please use warm bakery colors',
+        },
+      }),
+    });
+    const postRes = await portalPost(postReq);
+    expect(postRes.status).toBe(200);
+
+    const getRes = await portalGet(new Request(`http://localhost:3000/api/portal?sid=${sid}`));
+    const data = await getRes.json();
+    expect(data.found).toBe(true);
+    expect(data.bundle.answers[0]).toEqual({ letter: 'B', text: '3 to 5 pages' });
+    expect(data.bundle.note).toBe('Please use warm bakery colors');
+  });
+
+  it('encodes and extracts BR3 reply codes even when wrapped inside a WhatsApp message', () => {
+    const code = encodeReplyCode({
+      v: 1,
+      answers: { 0: { letter: 'B', text: '3 to 5 pages' } },
+      note: 'Launch by Friday',
+    });
+    const whatsappMsg = `Hi! Here are my answers:\n\nVerified BriefReady Code:\n${code}\nThanks!`;
+    const decoded = decodeReplyCode(whatsappMsg);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.answers[0]).toEqual({ letter: 'B', text: '3 to 5 pages' });
+    expect(decoded?.note).toBe('Launch by Friday');
+  });
+});
+
+describe('Round 3 Improvement 2: Hinglish & Code-Mixed Intake', () => {
+  it('extracts verbatim Hinglish quotes without marking the message as not_a_request', async () => {
+    const msg = 'Bhai ek mast 5 page ki website banao jaldi, bakery ke liye. Budget sasta chahiye.';
+    const res = await analyzeRequest(msg);
+    expect(res.status).toBe('ok');
+    expect(res.confirmed.some((c) => c.evidence.quote.toLowerCase().includes('website'))).toBe(true);
+
+    const unclearTerms = res.unclear.map((u) => (u.term || '').toLowerCase());
+    expect(unclearTerms).toContain('mast');
+    expect(unclearTerms).toContain('jaldi');
+    expect(unclearTerms).toContain('sasta');
+
+    for (const c of res.confirmed) {
+      expect(msg.slice(c.evidence.start, c.evidence.end)).toBe(c.evidence.quote);
+    }
+    for (const u of res.unclear) {
+      expect(msg.slice(u.evidence.start, u.evidence.end)).toBe(u.evidence.quote);
+    }
+  });
+});
+
+describe('Round 3 Improvement 3: Scope Radar & SHA-256 Scope Freeze', () => {
+  it('flags impossible-triangle clashes and computes deterministic SHA-256 scope hashes', async () => {
+    const radar = computeScopeRadar(
+      'Need a 1-page site with user login, payment gateway, and blog ASAP',
+      [],
+      []
+    );
+    expect(radar.complexity).toBe('Heavy');
+    expect(radar.estimatedDaysMin).toBeGreaterThanOrEqual(10);
+    expect(radar.warnings.length).toBeGreaterThanOrEqual(2);
+    expect(radar.tradeoffPrompt).toBeTruthy();
+
+    const h1 = await computeScopeHash('CONFIRMED:Website=5 pages');
+    const h2 = await computeScopeHash('CONFIRMED:Website=5 pages');
+    const h3 = await computeScopeHash('CONFIRMED:Website=5 pages + login');
+    expect(h1).toHaveLength(64);
+    expect(h1).toBe(h2);
+    expect(h1).not.toBe(h3);
+  });
+});
+
+describe('Round 3 Improvement 2B: Multimodal /api/intake validation & error guards', () => {
+  it('rejects missing files, unsupported types, and reports NO_API_KEY cleanly when key is absent', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const fd = new FormData();
+      fd.append('file', new File([new Uint8Array([1, 2, 3])], 'chat.png', { type: 'image/png' }));
+      const resNoKey = await intakePost(new Request('http://localhost:3000/api/intake', { method: 'POST', body: fd }));
+      expect(resNoKey.status).toBe(503);
+      const bodyNoKey = await resNoKey.json();
+      expect(bodyNoKey.error).toBe('NO_API_KEY');
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+
+    process.env.GEMINI_API_KEY = 'dummy-test-key';
+    try {
+      const emptyFd = new FormData();
+      const resMissing = await intakePost(new Request('http://localhost:3000/api/intake', { method: 'POST', body: emptyFd }));
+      expect(resMissing.status).toBe(400);
+
+      const badFd = new FormData();
+      badFd.append('file', new File([new Uint8Array([1, 2, 3])], 'malware.exe', { type: 'application/x-msdownload' }));
+      const resBad = await intakePost(new Request('http://localhost:3000/api/intake', { method: 'POST', body: badFd }));
+      expect(resBad.status).toBe(400);
+      const bodyBad = await resBad.json();
+      expect(bodyBad.error).toBe('UNSUPPORTED_TYPE');
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+      else delete process.env.GEMINI_API_KEY;
+    }
+  });
+});
