@@ -25,6 +25,8 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   const pathname = usePathname();
   const router = useRouter();
   const [showReport, setShowReport] = useState(false);
+  const [dockExpanded, setDockExpanded] = useState(false);
+  const showFloatingDock = pathname === '/paste' || pathname === '/verify' || pathname === '/brief';
 
   const readiness = computeReadiness(state.items);
   const dotColor = readiness >= 75 ? 'var(--green)' : readiness >= 45 ? 'var(--amber)' : 'var(--red)';
@@ -107,6 +109,81 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
       </div>
 
       <main className="workspace">{children}</main>
+
+      {showFloatingDock && (
+        <div
+          className="no-print"
+          onMouseEnter={() => setDockExpanded(true)}
+          onMouseLeave={() => setDockExpanded(false)}
+          style={{
+            position: 'fixed',
+            right: 20,
+            bottom: 20,
+            zIndex: 45,
+            width: dockExpanded ? 260 : 72,
+            height: dockExpanded ? 215 : 72,
+            borderRadius: dockExpanded ? 24 : 999,
+            background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.16), #070b0a 80%)',
+            border: `1.5px solid ${dotColor}`,
+            boxShadow: `0 10px 30px rgba(0, 0, 0, 0.7), 0 0 18px ${dotColor}33`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            transition: 'width 0.24s ease, height 0.24s ease, border-radius 0.24s ease',
+            cursor: 'pointer',
+          }}
+        >
+          {dockExpanded ? (
+            <div style={{ width: 248, height: 200 }}>
+              <ReadinessMeter3D
+                value={readiness}
+                confirmed={confirmedCount}
+                unclear={unclearCount}
+                missing={missingCount}
+                compact
+                meterOnly
+              />
+            </div>
+          ) : (
+            <svg width="64" height="64" viewBox="0 0 64 64" aria-label={`Readiness ${readiness}%`}>
+              {/* 240-deg mini meter arc */}
+              <path
+                d="M 14.7 46 A 24 24 0 1 1 49.3 46"
+                fill="none"
+                stroke="rgba(255,255,255,0.14)"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 14.7 46 A 24 24 0 1 1 49.3 46"
+                fill="none"
+                stroke={dotColor}
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={`${(readiness / 100) * 100.5} 100.5`}
+                style={{ transition: 'stroke-dasharray 0.35s ease' }}
+              />
+              {/* Mini needle */}
+              <g transform={`rotate(${-120 + (readiness / 100) * 240} 32 32)`}>
+                <line x1="32" y1="32" x2="32" y2="14" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+              </g>
+              <circle cx="32" cy="32" r="3" fill={dotColor} />
+              <text
+                x="32"
+                y="51"
+                textAnchor="middle"
+                fill={dotColor}
+                fontSize="11.5"
+                fontWeight="700"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                {readiness}%
+              </text>
+            </svg>
+          )}
+        </div>
+      )}
 
       {showReport && (
         <div

@@ -14,6 +14,7 @@ interface Props {
   unclear: number;
   missing: number;
   compact?: boolean;
+  meterOnly?: boolean;
   onClick?: () => void;
 }
 
@@ -23,6 +24,7 @@ export function ReadinessMeter3D({
   unclear,
   missing,
   compact = false,
+  meterOnly = false,
   onClick,
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -39,31 +41,34 @@ export function ReadinessMeter3D({
     const THREE = typeof window !== 'undefined' ? window.THREE : undefined;
     if (!container || !THREE) return;
 
-    const width = container.clientWidth || (compact ? 220 : 340);
-    const height = container.clientHeight || (compact ? 140 : 210);
+    const width = container.clientWidth || (meterOnly ? 248 : compact ? 220 : 340);
+    const height = container.clientHeight || (meterOnly ? 200 : compact ? 140 : 210);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0.15, compact ? 5.1 : 4.7);
+    camera.position.set(0, 0, meterOnly ? 6.5 : compact ? 5.2 : 4.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     // Lighting for metallic 3D depth
-    scene.add(new THREE.AmbientLight(0xdff5ee, 0.7));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    scene.add(new THREE.AmbientLight(0xdff5ee, 0.8));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.9);
     keyLight.position.set(3, 5, 6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0x10b981, 2.2, 16);
+    const rimLight = new THREE.PointLight(0x10b981, 2.4, 16);
     rimLight.position.set(-3, -1, 3);
     scene.add(rimLight);
 
     const rig = new THREE.Group();
-    rig.position.y = -0.18;
+    rig.position.y = meterOnly ? -0.22 : -0.18;
     scene.add(rig);
 
     const START_ANGLE = Math.PI * 1.18; // ~212 deg (bottom-left)
@@ -231,15 +236,19 @@ export function ReadinessMeter3D({
       if (!container) return;
       const w = container.clientWidth || width;
       const h = container.clientHeight || height;
+      if (w <= 0 || h <= 0) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(container);
 
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', onResize);
+      ro?.disconnect();
       bezelGeo.dispose();
       bezelMat.dispose();
       trackGeo.dispose();
@@ -286,46 +295,53 @@ export function ReadinessMeter3D({
       }}
       style={{
         position: 'relative',
-        border: '1px solid var(--line)',
-        background: 'radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.08), rgba(0, 0, 0, 0.68))',
-        padding: compact ? '10px 12px' : '14px 16px',
+        border: meterOnly ? 'none' : '1px solid var(--line)',
+        background: meterOnly
+          ? 'transparent'
+          : 'radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.08), rgba(0, 0, 0, 0.68))',
+        padding: meterOnly ? 0 : compact ? '10px 12px' : '14px 16px',
         cursor: onClick ? 'pointer' : 'grab',
         overflow: 'hidden',
         userSelect: 'none',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-        <span className="mono" style={{ fontSize: 10, color: accentColor, letterSpacing: '0.1em' }}>
-          3D READINESS METER // {statusLabel}
-        </span>
-        <span className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
-          MOVE CURSOR TO TILT
-        </span>
-      </div>
+      {!meterOnly && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <span className="mono" style={{ fontSize: 10, color: accentColor, letterSpacing: '0.1em' }}>
+            3D READINESS METER // {statusLabel}
+          </span>
+          <span className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
+            MOVE CURSOR TO TILT
+          </span>
+        </div>
+      )}
 
-      <div style={{ position: 'relative', width: '100%', height: compact ? 140 : 195 }}>
+      <div style={{ position: 'relative', width: '100%', height: meterOnly ? 200 : compact ? 140 : 195 }}>
         <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
         <div
           style={{
             position: 'absolute',
             left: '50%',
-            bottom: compact ? 10 : 14,
+            bottom: meterOnly ? 16 : compact ? 10 : 14,
             transform: 'translateX(-50%)',
             textAlign: 'center',
             pointerEvents: 'none',
           }}
         >
-          <div style={{ fontSize: compact ? 24 : 30, fontWeight: 600, color: accentColor, lineHeight: 1 }}>
+          <div style={{ fontSize: compact || meterOnly ? 24 : 30, fontWeight: 600, color: accentColor, lineHeight: 1 }}>
             {value}%
           </div>
-          <div className="mono" style={{ fontSize: 9, color: 'var(--muted)', letterSpacing: '0.12em', marginTop: 2 }}>
-            READINESS
-          </div>
+          {!meterOnly && (
+            <div className="mono" style={{ fontSize: 9, color: 'var(--muted)', letterSpacing: '0.12em', marginTop: 2 }}>
+              READINESS
+            </div>
+          )}
         </div>
       </div>
 
       {/* Interactive breakdown pills */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 6 }}>
+      {!meterOnly && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 6 }}>
         <div
           onMouseEnter={() => setHoveredPart('CONFIRMED')}
           onMouseLeave={() => setHoveredPart(null)}
@@ -372,6 +388,7 @@ export function ReadinessMeter3D({
           <div style={{ fontSize: 14, fontWeight: 600 }}>{missing}</div>
         </div>
       </div>
+      )}
     </div>
   );
 }

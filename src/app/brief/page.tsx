@@ -20,8 +20,12 @@ export default function BriefPage() {
 
   function updateLine(idx: number, val: string) {
     const nextLines = [...st.briefLines];
+    const nextItems = [...st.items];
     nextLines[idx] = { ...nextLines[idx], value: val, tag: 'EDITED BY YOU' };
-    const updated = { ...st, briefLines: nextLines };
+    if (nextItems[idx] && val.trim() && !/^to be confirmed$/i.test(val.trim())) {
+      nextItems[idx] = { ...nextItems[idx], type: 'CONFIRMED', value: val };
+    }
+    const updated = { ...st, items: nextItems, briefLines: nextLines };
     saveState(updated);
     setSt(updated);
   }
