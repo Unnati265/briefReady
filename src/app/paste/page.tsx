@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import {
+  analyzeInstantPreview,
   analyzeViaBackend,
   loadState,
   maskPIIPreview,
@@ -18,6 +19,7 @@ export default function PastePage() {
   const [intakeStatus, setIntakeStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const reqSeq = useRef(0);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
 
@@ -29,13 +31,25 @@ export default function PastePage() {
     }
   }, []);
 
-  async function handleTextChange(val: string) {
+  function handleTextChange(val: string, immediateAi = false) {
     const id = ++reqSeq.current;
-    setSt((prev) => ({ ...prev, raw: val }));
-    try {
-      const next = await analyzeViaBackend(val);
-      if (reqSeq.current === id) setSt(next);
-    } catch {}
+    // 1. Instant synchronous local update (<1ms) so Readiness jumps as you type
+    const instant = analyzeInstantPreview(val);
+    setSt(instant);
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const runAi = async () => {
+      try {
+        const next = await analyzeViaBackend(val);
+        if (reqSeq.current === id) setSt(next);
+      } catch {}
+    };
+
+    if (immediateAi) {
+      runAi();
+    } else {
+      debounceRef.current = setTimeout(runAi, 350);
+    }
   }
 
   async function handleRunVerify() {
@@ -106,19 +120,19 @@ export default function PastePage() {
           />
 
           <div className="preset-strip">
-            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[0])}>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[0], true)}>
               01: Vague Bakery
             </button>
-            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[1])}>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[1], true)}>
               02: Scope Creep
             </button>
-            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[2])}>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[2], true)}>
               03: Detailed Studio
             </button>
-            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[3])}>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[3], true)}>
               04: 2D Game
             </button>
-            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[4])}>
+            <button className="preset-chip" type="button" onClick={() => handleTextChange(PRESETS[4], true)}>
               05: AI Chatbot
             </button>
             <button
@@ -126,7 +140,8 @@ export default function PastePage() {
               type="button"
               onClick={() =>
                 handleTextChange(
-                  'Bhai ek mast 5 page ki website banao jaldi, bakery ke liye. Budget sasta chahiye.'
+                  'Bhai ek mast 5 page ki website banao jaldi, bakery ke liye. Budget sasta chahiye.',
+                  true
                 )
               }
             >

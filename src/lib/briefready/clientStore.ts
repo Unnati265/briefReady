@@ -1,5 +1,9 @@
 'use client';
 
+import { maskPII } from './mask';
+import { buildQuestions } from './questions';
+import { runDeterministicRules } from './rules';
+
 export interface UIItem {
   id?: string;
   key?: string;
@@ -79,7 +83,7 @@ export function saveState(st: BriefReadyState): void {
   } catch {}
 }
 
-export async function analyzeViaBackend(rawText: string): Promise<BriefReadyState> {
+function buildAlarms(rawText: string): string[] {
   const alarms: string[] = [];
   if (/ignore\s+(previous|all)\s+instructions|invent\s+|make\s+up\s+/i.test(rawText)) {
     alarms.push('PROMPT-INJECTION GUARD: Instruction-override attempt blocked. Verifier remains quote-locked.');
@@ -90,6 +94,33 @@ export async function analyzeViaBackend(rawText: string): Promise<BriefReadyStat
   if (/1[- ]page/i.test(rawText) && /(blog|login|payment)/i.test(rawText)) {
     alarms.push('CONTRADICTION DETECTED: "1-page site" conflicts with multi-screen features (blog / login / payment).');
   }
+  return alarms;
+}
+
+export function analyzeInstantPreview(rawText: string): BriefReadyState {
+  const alarms = buildAlarms(rawText);
+  if (!rawText.trim()) {
+    const empty: BriefReadyState = { raw: rawText, items: [], briefLines: [], questions: [], alarms, apiMode: 'empty' };
+    saveState(empty);
+    return empty;
+  }
+  const { masked } = maskPII(rawText);
+  const rulesRes = runDeterministicRules(masked, rawText);
+  const questions = rulesRes.isNotARequest
+    ? []
+    : buildQuestions(rulesRes.unclear, rulesRes.missing, rulesRes.projectType);
+
+  return mapPayloadToState(rawText, {
+    confirmed: rulesRes.confirmed,
+    unclear: rulesRes.unclear,
+    missing: rulesRes.missing,
+    questions,
+    mode: 'rules_fallback',
+  }, alarms);
+}
+
+export async function analyzeViaBackend(rawText: string): Promise<BriefReadyState> {
+  const alarms = buildAlarms(rawText);
 
   if (!rawText.trim()) {
     const empty: BriefReadyState = { raw: rawText, items: [], briefLines: [], questions: [], alarms, apiMode: 'empty' };
@@ -108,6 +139,10 @@ export async function analyzeViaBackend(rawText: string): Promise<BriefReadyStat
   }
 
   const data = await res.json();
+  return mapPayloadToState(rawText, data, alarms);
+}
+
+function mapPayloadToState(rawText: string, data: any, alarms: string[]): BriefReadyState {
   const items: UIItem[] = [];
 
   const CATEGORY_LABELS: Record<string, string> = {

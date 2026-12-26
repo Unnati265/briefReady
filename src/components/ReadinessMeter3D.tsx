@@ -179,7 +179,7 @@ export function ReadinessMeter3D({
       clock += 0.03;
 
       // Smooth spring-like interpolation toward target readiness
-      currentVal += (targetValRef.current - currentVal) * 0.09;
+      currentVal += (targetValRef.current - currentVal) * 0.24;
       const ratio = currentVal / 100;
       const activeColor = getStatusColor(currentVal);
 
@@ -316,8 +316,51 @@ export function ReadinessMeter3D({
         </div>
       )}
 
-      <div style={{ position: 'relative', width: '100%', height: meterOnly ? 200 : compact ? 140 : 195 }}>
-        <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
+      <div style={{ position: 'relative', width: '100%', height: meterOnly ? 190 : compact ? 140 : 195 }}>
+        {/* Watch-dial face branding on full/compact meter (omitted in widget meterOnly mode) */}
+        {!meterOnly && (
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '31%',
+              transform: 'translate(-50%, -50%)',
+              textAlign: 'center',
+              pointerEvents: 'none',
+              userSelect: 'none',
+              zIndex: 1,
+            }}
+          >
+            <div
+              className="mono"
+              style={{
+                fontSize: compact ? 6.5 : 7.5,
+                fontWeight: 500,
+                letterSpacing: '0.28em',
+                color: accentColor,
+                opacity: 0.85,
+                marginBottom: 2,
+              }}
+            >
+              BRIEFREADY
+            </div>
+            <div
+              className="mono"
+              style={{
+                fontSize: compact ? 8.5 : 10,
+                fontWeight: 600,
+                letterSpacing: '0.2em',
+                color: '#dde7e5',
+                opacity: 0.82,
+                whiteSpace: 'nowrap',
+                textShadow: '0 1px 6px rgba(0,0,0,0.9)',
+              }}
+            >
+              READINESS METER
+            </div>
+          </div>
+        )}
+        <div ref={mountRef} style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }} />
         <div
           style={{
             position: 'absolute',
@@ -326,6 +369,7 @@ export function ReadinessMeter3D({
             transform: 'translateX(-50%)',
             textAlign: 'center',
             pointerEvents: 'none',
+            zIndex: 3,
           }}
         >
           <div style={{ fontSize: compact || meterOnly ? 24 : 30, fontWeight: 600, color: accentColor, lineHeight: 1 }}>
