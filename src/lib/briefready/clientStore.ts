@@ -76,11 +76,20 @@ export function loadState(): BriefReadyState {
   return { raw: '', items: [], briefLines: [], questions: [], alarms: [], apiMode: 'ready' };
 }
 
-export function saveState(st: BriefReadyState): void {
+export function saveState(
+  st: BriefReadyState,
+  options?: { skipWorkspaceSync?: boolean }
+): void {
   if (typeof window === 'undefined') return;
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(st));
   } catch {}
+  if (!options?.skipWorkspaceSync) {
+    // Dynamic import avoids circular initialization and keeps IndexedDB sync non-blocking.
+    import('./workspaceDb')
+      .then((mod) => mod.syncActiveWorkspaceFromState(st))
+      .catch(() => {});
+  }
 }
 
 function buildAlarms(rawText: string): string[] {

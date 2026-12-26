@@ -55,6 +55,22 @@ export default function FinalBriefPage() {
     try {
       localStorage.setItem(FROZEN_STORAGE_KEY, JSON.stringify(next));
     } catch {}
+    import('@/lib/briefready/workspaceDb')
+      .then((mod) => {
+        const activeId = mod.loadPreferences().activeWorkspaceId;
+        if (!activeId) return;
+        return mod.recordWorkspaceEvent(
+          activeId,
+          {
+            type: 'scope_frozen',
+            description: `Scope baseline frozen (SHA-256 ${scopeHash.slice(0, 12)})`,
+            section: 'freeze',
+            actor: 'Developer',
+          },
+          { frozenBaseline: next }
+        );
+      })
+      .catch(() => {});
   }
 
   async function handleRunChangeDiff() {

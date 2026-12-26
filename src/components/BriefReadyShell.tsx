@@ -71,6 +71,9 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </Link>
 
         <div className="hud-right">
+          <Link href="/dashboard" className="btn-line">
+            DASHBOARD
+          </Link>
           <Link href="/" className="btn-line">
             &larr; INTRO
           </Link>

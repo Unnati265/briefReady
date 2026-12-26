@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WalkthroughSection } from '@/components/walkthrough/WalkthroughSection';
-import { saveState } from '@/lib/briefready/clientStore';
 
 export default function IntroPage() {
   const router = useRouter();
@@ -11,15 +10,7 @@ export default function IntroPage() {
 
   function handleStart() {
     setLoading(true);
-    saveState({
-      raw: '',
-      items: [],
-      briefLines: [],
-      questions: [],
-      alarms: [],
-      apiMode: 'ready',
-    });
-    router.push('/paste');
+    router.push('/dashboard');
   }
 
   return (
