@@ -121,7 +121,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             bottom: 20,
             zIndex: 45,
             width: dockExpanded ? 260 : 72,
-            height: dockExpanded ? 215 : 72,
+            height: dockExpanded ? 224 : 72,
             borderRadius: dockExpanded ? 24 : 999,
             background: 'radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.16), #070b0a 80%)',
             border: `1.5px solid ${dotColor}`,
@@ -135,15 +135,30 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
           }}
         >
           {dockExpanded ? (
-            <div style={{ width: 248, height: 200 }}>
-              <ReadinessMeter3D
-                value={readiness}
-                confirmed={confirmedCount}
-                unclear={unclearCount}
-                missing={missingCount}
-                compact
-                meterOnly
-              />
+            <div style={{ width: 248, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div
+                className="mono"
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: 600,
+                  letterSpacing: '0.2em',
+                  color: dotColor,
+                  marginTop: 6,
+                  marginBottom: -4,
+                }}
+              >
+                READINESS METER
+              </div>
+              <div style={{ width: 248, height: 190 }}>
+                <ReadinessMeter3D
+                  value={readiness}
+                  confirmed={confirmedCount}
+                  unclear={unclearCount}
+                  missing={missingCount}
+                  compact
+                  meterOnly
+                />
+              </div>
             </div>
           ) : (
             <svg width="64" height="64" viewBox="0 0 64 64" aria-label={`Readiness ${readiness}%`}>
