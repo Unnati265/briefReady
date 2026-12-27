@@ -32,6 +32,60 @@
   grid-template-columns: 72px minmax(0, 1fr);
 }
 
+.br-app.is-collapsed .br-side-wordmark,
+.br-app.is-collapsed .br-side-sub,
+.br-app.is-collapsed .br-side-label,
+.br-app.is-collapsed .br-nav-item span,
+.br-app.is-collapsed .br-nav-badge,
+.br-app.is-collapsed .br-side-cta span,
+.br-app.is-collapsed .br-profile-card > div:last-child {
+  display: none;
+}
+
+.br-app.is-collapsed .br-side-brand,
+.br-app.is-collapsed .br-nav-item,
+.br-app.is-collapsed .br-side-cta,
+.br-app.is-collapsed .br-profile-card {
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.br-app.is-collapsed .br-side-brand-link {
+  justify-content: center;
+  width: 100%;
+}
+
+.br-app.is-collapsed .br-side-brand-link img {
+  height: 20px !important;
+  width: auto !important;
+  margin: 0 auto;
+}
+
+.br-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--br-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--br-text);
+  cursor: pointer;
+}
+
+.br-collapse-btn:hover {
+  border-color: var(--br-emerald-hi);
+  color: var(--br-emerald-hi);
+}
+
+@media (max-width: 960px) {
+  .br-collapse-btn {
+    display: none;
+  }
+}
+
 /* ---------------- SIDEBAR ---------------- */
 .br-sidebar {
   position: sticky;

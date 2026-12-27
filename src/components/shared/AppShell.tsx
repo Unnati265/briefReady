@@ -64,6 +64,7 @@ export function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -71,8 +72,20 @@ export function AppShell({
   const [notifReadAt, setNotifReadAt] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    setNotifReadAt(loadPreferences().notificationsReadAt);
+    const prefs = loadPreferences();
+    setNotifReadAt(prefs.notificationsReadAt);
+    if (typeof prefs.sidebarCollapsed === 'boolean') {
+      setCollapsed(prefs.sidebarCollapsed);
+    }
   }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      savePreferences({ sidebarCollapsed: next });
+      return next;
+    });
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -119,7 +132,7 @@ export function AppShell({
   }
 
   return (
-    <div className="br-app">
+    <div className={`br-app ${collapsed ? 'is-collapsed' : ''}`}>
       {/* Mobile Drawer Backdrop */}
       <div
         className={`br-drawer-backdrop ${mobileOpen ? 'is-open' : ''}`}
@@ -266,6 +279,15 @@ export function AppShell({
       <div className="br-main-col">
         <header className="br-topbar">
           <div className="br-topbar-left">
+            <button
+              type="button"
+              className="br-collapse-btn"
+              onClick={toggleCollapsed}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <Menu size={18} />
+            </button>
             <button
               type="button"
               className="br-mobile-menu-btn"

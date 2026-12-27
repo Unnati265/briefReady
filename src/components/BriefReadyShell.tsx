@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { Menu, X } from 'lucide-react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
 import { verifyEvidence } from '@/lib/briefready/verifier';
@@ -28,6 +29,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   const [showReport, setShowReport] = useState(false);
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [dashDrawerOpen, setDashDrawerOpen] = useState(false);
   const [fakeAttackResult, setFakeAttackResult] = useState<{
     proposed: string;
     accepted: boolean;
@@ -62,13 +64,25 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   return (
     <div className="app-shell">
       <header className="hud">
-        <Link href="/" className="brand">
-          <img src="/br-logo.png" alt="BriefReady" style={{ height: 30, width: 'auto', display: 'block' }} />
-          <div>
-            <div className="brand-title">BRIEFREADY</div>
-            <div className="brand-ver">VAGUE REQUEST IN. HONEST BRIEF OUT.</div>
-          </div>
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            className="btn-line"
+            onClick={() => setDashDrawerOpen((v) => !v)}
+            title="Toggle Dashboard Navigation"
+            aria-label="Toggle Dashboard Navigation"
+            style={{ padding: '6px 9px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Menu size={17} />
+          </button>
+          <Link href="/" className="brand">
+            <img src="/br-logo.png" alt="BriefReady" style={{ height: 30, width: 'auto', display: 'block' }} />
+            <div>
+              <div className="brand-title">BRIEFREADY</div>
+              <div className="brand-ver">VAGUE REQUEST IN. HONEST BRIEF OUT.</div>
+            </div>
+          </Link>
+        </div>
 
         <div className="hud-right">
           <Link href="/dashboard" className="btn-line">
@@ -119,6 +133,74 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
       </div>
 
       <main className="workspace">{children}</main>
+
+      {dashDrawerOpen && (
+        <div
+          className="no-print"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 55,
+            background: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(4px)',
+          }}
+          onClick={() => setDashDrawerOpen(false)}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 260,
+              height: '100%',
+              background: '#0a100d',
+              borderRight: '1px solid var(--green)',
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <img src="/br-logo.png" alt="BriefReady" style={{ height: 22, width: 'auto' }} />
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--green)', letterSpacing: '0.1em' }}>
+                    WORKSPACE
+                  </span>
+                </div>
+                <button type="button" className="btn-line" style={{ padding: '4px 6px' }} onClick={() => setDashDrawerOpen(false)} aria-label="Close drawer">
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Link href="/dashboard" className="btn-line" onClick={() => setDashDrawerOpen(false)}>
+                  Dashboard Overview
+                </Link>
+                <Link href="/dashboard?view=projects" className="btn-line" onClick={() => setDashDrawerOpen(false)}>
+                  All Projects
+                </Link>
+                <Link href="/dashboard?view=portals" className="btn-line" onClick={() => setDashDrawerOpen(false)}>
+                  Client Portals
+                </Link>
+                <button
+                  type="button"
+                  className="btn-solid"
+                  onClick={() => {
+                    setDashDrawerOpen(false);
+                    handleClear();
+                  }}
+                >
+                  + NEW BRIEF
+                </button>
+              </div>
+            </div>
+
+            <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
+              BRIEFREADY WORKSPACE // LOCAL
+            </div>
+          </aside>
+        </div>
+      )}
 
       {showFloatingDock && (
         <div
