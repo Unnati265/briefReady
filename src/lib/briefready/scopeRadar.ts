@@ -83,6 +83,33 @@ export function computeScopeRadar(
   };
 }
 
+export interface OptionImpactPreview {
+  label: string;
+  tone: 'lean' | 'standard' | 'heavy';
+}
+
+export function getOptionImpactPreview(optText: string): OptionImpactPreview | null {
+  if (/\b(multiplayer|real-?time|3d|unreal|steam|console)\b/i.test(optText)) {
+    return { label: '+10d • Heavy', tone: 'heavy' };
+  }
+  if (/\b(payment|e-?commerce|cart|custom backend|rag|mobile|ios and android)\b/i.test(optText)) {
+    return { label: '+5d • Heavy', tone: 'heavy' };
+  }
+  if (/\b(6 or more|full custom|auth|cms|booking|offline|crm|erp)\b/i.test(optText)) {
+    return { label: '+3d • Standard', tone: 'standard' };
+  }
+  if (/\b(48 hours|within 1 week|rush)\b/i.test(optText)) {
+    return { label: 'Rush Timeline', tone: 'heavy' };
+  }
+  if (/\b(3 to 5|standard|2 to 4 weeks|b2c|b2b)\b/i.test(optText)) {
+    return { label: '+2d • Standard', tone: 'standard' };
+  }
+  if (/\b(1 landing|static|lean|free|starter|single|offline|no ads)\b/i.test(optText)) {
+    return { label: 'Lean Scope', tone: 'lean' };
+  }
+  return null;
+}
+
 /** Deterministic SHA-256 hex digest (Web Crypto with pure-TS fallback for non-HTTPS/Node). */
 export async function computeScopeHash(text: string): Promise<string> {
   if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {

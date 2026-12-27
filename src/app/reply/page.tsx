@@ -1,14 +1,30 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { decodePortalPayload, encodeReplyCode, type PortalReplyBundle } from '@/lib/briefready/portal';
+import { decodePortalPayload, encodeReplyCode, type PortalPayload, type PortalReplyBundle } from '@/lib/briefready/portal';
 
 function ReplyPortalInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get('p') || '';
-  const payload = useMemo(() => (token ? decodePortalPayload(token) : null), [token]);
+  const sidParam = searchParams.get('sid') || '';
+  const decodedPayload = useMemo(() => (token ? decodePortalPayload(token) : null), [token]);
+  const [remotePayload, setRemotePayload] = useState<PortalPayload | null>(null);
+  const [loadingRemote, setLoadingRemote] = useState(Boolean(!token && sidParam));
+  const payload = decodedPayload ?? remotePayload;
+
+  useEffect(() => {
+    if (decodedPayload || !sidParam) return;
+    setLoadingRemote(true);
+    fetch(`/api/portal?sid=${encodeURIComponent(sidParam)}&kind=questions`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.found && d.payload) setRemotePayload(d.payload as PortalPayload);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingRemote(false));
+  }, [decodedPayload, sidParam]);
 
   const [picks, setPicks] = useState<Record<number, { letter?: string; text: string }>>({});
   const [customInputs, setCustomInputs] = useState<Record<number, string>>({});
@@ -17,6 +33,16 @@ function ReplyPortalInner() {
   const [sending, setSending] = useState(false);
   const [directStatus, setDirectStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  if (loadingRemote) {
+    return (
+      <div className="br-shell" style={{ maxWidth: 680, margin: '40px auto', padding: '0 16px' }}>
+        <div className="pane" style={{ padding: 28, textAlign: 'center' }}>
+          Loading questions...
+        </div>
+      </div>
+    );
+  }
 
   if (!payload) {
     return (

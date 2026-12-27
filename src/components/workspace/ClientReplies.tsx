@@ -492,8 +492,9 @@ export function ClientReplies({ workspace, onUpdateState }: ClientRepliesProps) 
                             border: `1px solid ${active ? 'var(--br-emerald-hi)' : 'var(--br-line)'}`,
                             background: active ? 'var(--br-emerald-dim)' : '#080b09',
                             color: active ? 'var(--br-emerald-hi)' : 'var(--br-text)',
-                            fontFamily: "'JetBrains Mono', monospace",
-                            fontSize: 10.5,
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                            fontSize: 11.5,
+                            fontWeight: 500,
                           }}
                         >
                           {opt}

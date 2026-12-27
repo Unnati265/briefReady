@@ -15,7 +15,7 @@ import {
   type BriefReadyState,
 } from '@/lib/briefready/clientStore';
 import { decodeReplyCode, encodePortalPayload, type PortalReplyBundle } from '@/lib/briefready/portal';
-import { computeScopeRadar } from '@/lib/briefready/scopeRadar';
+import { computeScopeRadar, getOptionImpactPreview } from '@/lib/briefready/scopeRadar';
 
 const VAGUE_FILLERS = /^(ok(?:ay)?|yes|yep|yeah|no|nah|cool|fine|sure|thanks?|thank you|sounds good|got it)[!.\s]*$/i;
 
@@ -394,15 +394,41 @@ export default function ExportPage() {
         )}`
       : '';
 
+  const qrShortUrl =
+    typeof window !== 'undefined' && st.questions.length > 0 && st.portalSid
+      ? `${window.location.origin}/reply?sid=${encodeURIComponent(st.portalSid)}`
+      : portalUrl;
+
   useEffect(() => {
-    if (!portalUrl) {
+    if (!qrShortUrl || !st.questions.length) {
       setQrSvg('');
       return;
     }
-    QRCode.toString(portalUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'L' })
+    if (st.portalSid) {
+      fetch('/api/portal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sid: st.portalSid,
+          payload: {
+            v: 1,
+            sid: st.portalSid,
+            projectTitle: 'Project Brief Clarification',
+            rawPreview: st.raw.slice(0, 260),
+            questions: st.questions.map((q, idx) => ({
+              key: q.key || `q-${idx}`,
+              title: q.title,
+              q: q.q,
+              opts: q.opts,
+            })),
+          },
+        }),
+      }).catch(() => {});
+    }
+    QRCode.toString(qrShortUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'M' })
       .then(setQrSvg)
       .catch(() => setQrSvg(''));
-  }, [portalUrl]);
+  }, [qrShortUrl, st.portalSid, st.raw, st.questions]);
 
   const finalText =
     `PROJECT BRIEF\nReadiness: ${readiness}% | Verified Sources: 100%\n\n` +
@@ -465,7 +491,7 @@ export default function ExportPage() {
 
           {/* Reference Website Block */}
           <div style={{ marginTop: 12 }}>
-            <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.1em', marginBottom: 6 }}>
+            <div className="mono" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--green)', letterSpacing: '0.14em', marginBottom: 6 }}>
               REFERENCE WEBSITES (OPTIONAL LINKS)
             </div>
             <input
@@ -560,22 +586,36 @@ export default function ExportPage() {
                     {q.opts.map((opt) => {
                       const letter = opt[0];
                       const picked = mcqPicks[qIdx] === letter;
+                      const hasOtherPick = Boolean(mcqPicks[qIdx]) && !picked;
+                      const impact = getOptionImpactPreview(opt);
                       return (
                         <button
                           key={letter}
                           type="button"
+                          className={`mcq-pill ${picked ? 'is-picked' : hasOtherPick ? 'is-dimmed' : ''}`}
                           onClick={() => handleMcqPick(qIdx, letter)}
-                          style={{
-                            padding: '6px 10px',
-                            border: `1px solid ${picked ? 'var(--green)' : 'var(--line)'}`,
-                            background: picked ? 'var(--green-dim)' : 'rgba(0,0,0,0.55)',
-                            color: picked ? 'var(--green)' : 'var(--text)',
-                            fontFamily: "'JetBrains Mono', monospace",
-                            fontSize: 10,
-                            textAlign: 'left',
+                          onMouseMove={(e) => {
+                            const r = e.currentTarget.getBoundingClientRect();
+                            const x = e.clientX - r.left;
+                            const y = e.clientY - r.top;
+                            const rx = (((y / r.height) - 0.5) * -10).toFixed(2);
+                            const ry = (((x / r.width) - 0.5) * 10).toFixed(2);
+                            e.currentTarget.style.setProperty('--mx', `${x}px`);
+                            e.currentTarget.style.setProperty('--my', `${y}px`);
+                            e.currentTarget.style.setProperty('--rx', `${rx}deg`);
+                            e.currentTarget.style.setProperty('--ry', `${ry}deg`);
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.setProperty('--rx', '0deg');
+                            e.currentTarget.style.setProperty('--ry', '0deg');
                           }}
                         >
-                          {opt}
+                          {impact && (
+                            <span className={`mcq-impact-tag ${impact.tone}`}>
+                              {impact.label}
+                            </span>
+                          )}
+                          <span>{opt}</span>
                         </button>
                       );
                     })}
