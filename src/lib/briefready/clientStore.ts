@@ -39,6 +39,7 @@ export interface BriefReadyState {
   mcqPicks?: Record<number, string>;
   portalSid?: string;
   clientNote?: string;
+  referenceWebsites?: string;
 }
 
 export const PRESETS = [
@@ -65,15 +66,24 @@ export function computeReadiness(items: UIItem[]): number {
   return Math.round(((c + 0.35 * u) / items.length) * 100);
 }
 
+export const EMPTY_STATE: BriefReadyState = {
+  raw: '',
+  items: [],
+  briefLines: [],
+  questions: [],
+  alarms: [],
+  apiMode: 'ready',
+};
+
 export function loadState(): BriefReadyState {
   if (typeof window === 'undefined') {
-    return { raw: '', items: [], briefLines: [], questions: [], alarms: [], apiMode: 'ready' };
+    return EMPTY_STATE;
   }
   try {
     const rawJson = sessionStorage.getItem(STORAGE_KEY);
     if (rawJson) return JSON.parse(rawJson) as BriefReadyState;
   } catch {}
-  return { raw: '', items: [], briefLines: [], questions: [], alarms: [], apiMode: 'ready' };
+  return EMPTY_STATE;
 }
 
 export function saveState(
@@ -257,6 +267,78 @@ function mapPayloadToState(rawText: string, data: any, alarms: string[]): BriefR
     game_assets: {
       q: 'Who provides game art, characters & audio?',
       opts: ['A) Client provides art & audio', 'B) Store assets + light tweaks', 'C) Builder creates custom art & SFX'],
+    },
+    revisions_handover: {
+      q: 'How many revision rounds are included, and who handles post-launch updates?',
+      opts: ['A) 2 revision rounds + client self-manages', 'B) 2 revision rounds + Loom training handover', 'C) Ongoing maintenance retainer needed'],
+    },
+    offline_sync: {
+      q: 'Does the app need offline mode, push notifications, or CRM/ERP APIs?',
+      opts: ['A) Online-only with standard auth/push', 'B) Offline read cache + push notifications', 'C) Full offline sync + external CRM/ERP APIs'],
+    },
+    source_ip: {
+      q: 'Which final vector files (.AI/.EPS/.SVG/.PDF) & copyright/trademark rights are needed?',
+      opts: ['A) PNG/SVG + full IP transfer on final pay', 'B) Full vector kit (.AI/.EPS/.SVG/.PDF) + IP', 'C) Full brand kit + trademark-ready variants'],
+    },
+    engine_ip: {
+      q: 'Which engine is preferred, and who owns source code & store asset licenses?',
+      opts: ['A) Unity / Godot — client owns full IP', 'B) Unreal / Custom — licensed store assets', 'C) Builder picks engine + standard IP handover'],
+    },
+    raw_licensing: {
+      q: 'Do you need raw project files (.prproj/.aep) & who covers music/stock licensing?',
+      opts: ['A) Final .MP4 only (free/client music)', 'B) Final .MP4 + licensed stock & audio', 'C) Final .MP4 + raw editable project files'],
+    },
+    api_billing: {
+      q: 'Who pays for ongoing LLM/API usage, and what data privacy rules apply?',
+      opts: ['A) Client owns API key & pays usage directly', 'B) Monthly usage cap / managed retainer', 'C) Strict PII masking / privacy compliance'],
+    },
+    integrations: {
+      q: 'Which third-party tools (CRM, Stripe/Razorpay, Calendly, Mailchimp) must connect?',
+      opts: ['A) None — standalone site only', 'B) Standard embeds (Analytics, Calendly, Mailchimp)', 'C) Custom API, CRM sync, or payment gateway'],
+    },
+    accessibility_seo: {
+      q: 'Do you need technical SEO setup, multiple languages, or WCAG accessibility?',
+      opts: ['A) Basic on-page SEO & English only', 'B) Full SEO metadata + WCAG AA accessibility', 'C) Multilingual / multi-currency support'],
+    },
+    references_dislikes: {
+      q: 'Do you have 2–3 reference sites you like, or styles/colors to strictly avoid?',
+      opts: ['A) Will share 2–3 reference links', 'B) Avoid dark/heavy themes — keep bright & clean', 'C) Open to designer recommendation'],
+    },
+    compliance_privacy: {
+      q: 'Are there compliance rules (GDPR/HIPAA/COPPA) or app-store privacy links needed?',
+      opts: ['A) Standard privacy policy + terms URL', 'B) Kids/COPPA or strict GDPR data controls', 'C) Healthcare (HIPAA) or finance compliance'],
+    },
+    monetization_billing: {
+      q: 'How will users pay or unlock features inside the app?',
+      opts: ['A) Free app (no in-app payments)', 'B) Stripe / external checkout', 'C) Apple / Google In-App Purchases & subscriptions'],
+    },
+    brand_personality: {
+      q: 'Which 3–5 adjectives describe your brand personality (and any traits to avoid)?',
+      opts: ['A) Trustworthy, clean & corporate', 'B) Bold, energetic & modern', 'C) Warm, handmade & approachable'],
+    },
+    color_preferences: {
+      q: 'Do you have preferred brand colors or colors to strictly avoid?',
+      opts: ['A) Client has exact hex/brand colors', 'B) Open to palette — avoid neon/brights', 'C) Designer chooses best monochrome + accent'],
+    },
+    core_mechanics: {
+      q: 'How many levels/stages and what core gameplay mechanics are needed in v1?',
+      opts: ['A) 1 endless / arcade loop prototype', 'B) 5–10 handcrafted levels + progression', 'C) Full campaign + save/unlock system'],
+    },
+    monetization_game: {
+      q: 'Does the game need ads, in-app purchases, or Steam/store integration?',
+      opts: ['A) Free / demo build (no ads or IAP)', 'B) Rewarded ads / banner monetization', 'C) Paid store release or In-App Purchases'],
+    },
+    pacing_references: {
+      q: 'What pacing fits best, and can you share 1–2 reference videos?',
+      opts: ['A) Fast-paced retention / hook-driven cuts', 'B) Calm, cinematic brand storytelling', 'C) Educational / talking-head + clean callouts'],
+    },
+    triggers_actions: {
+      q: 'What triggers the automation, and where should results be sent (CRM/Sheets/Email)?',
+      opts: ['A) Chat Q&A only (no external writes)', 'B) Log leads to Google Sheets / Email / Slack', 'C) Two-way CRM / Calendar / Webhook actions'],
+    },
+    languages_tone: {
+      q: 'Which languages (English, Hinglish, regional) and tone should the AI use?',
+      opts: ['A) English only — concise & polite', 'B) English + Hinglish / bilingual support', 'C) Strict custom brand script & tone'],
     },
   };
 

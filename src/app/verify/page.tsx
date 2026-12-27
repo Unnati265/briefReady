@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { VerifierPrism3D } from '@/components/VerifierPrism3D';
-import { analyzeViaBackend, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { analyzeViaBackend, EMPTY_STATE, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { analyzeClientRisk } from '@/lib/briefready/riskProfiler';
 
 export default function VerifyPage() {
-  const [st, setSt] = useState<BriefReadyState>(() => loadState());
+  const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [sel, setSel] = useState(0);
 
   useEffect(() => {

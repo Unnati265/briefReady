@@ -16,8 +16,15 @@ export function HandshakeCanvas() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !window.THREE) return;
-    const THREE = window.THREE;
+    if (!canvas) return;
+
+    let disposed = false;
+    let pollId: ReturnType<typeof setInterval> | null = null;
+    let cleanupScene: (() => void) | null = null;
+
+    const init = () => {
+      if (disposed || !window.THREE) return false;
+      const THREE = window.THREE;
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -209,11 +216,28 @@ export function HandshakeCanvas() {
     };
     animate();
 
+      cleanupScene = () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('resize', onResize);
+        renderer.dispose();
+      };
+      return true;
+    };
+
+    if (!init()) {
+      pollId = setInterval(() => {
+        if (init() && pollId) {
+          clearInterval(pollId);
+          pollId = null;
+        }
+      }, 50);
+    }
+
     return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('resize', onResize);
-      renderer.dispose();
+      disposed = true;
+      if (pollId) clearInterval(pollId);
+      cleanupScene?.();
     };
   }, []);
 

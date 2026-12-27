@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
-import { analyzeViaBackend, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { analyzeViaBackend, EMPTY_STATE, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { analyzeClientRisk, formatQuestionsWithTone, type ReplyTone } from '@/lib/briefready/riskProfiler';
 
 export default function BriefPage() {
-  const [st, setSt] = useState<BriefReadyState>(() => loadState());
+  const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [copiedQs, setCopiedQs] = useState(false);
   const [copiedWa, setCopiedWa] = useState(false);
   const [showMissing, setShowMissing] = useState(false);

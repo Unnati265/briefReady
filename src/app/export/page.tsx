@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import { QrCode } from 'lucide-react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
 import {
   analyzeViaBackend,
   computeReadiness,
+  EMPTY_STATE,
   loadState,
   saveState,
   type BriefReadyState,
@@ -17,7 +20,7 @@ import { computeScopeRadar } from '@/lib/briefready/scopeRadar';
 const VAGUE_FILLERS = /^(ok(?:ay)?|yes|yep|yeah|no|nah|cool|fine|sure|thanks?|thank you|sounds good|got it)[!.\s]*$/i;
 
 export default function ExportPage() {
-  const [st, setSt] = useState<BriefReadyState>(() => loadState());
+  const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [reply, setReply] = useState('');
   const [perQText, setPerQText] = useState<Record<number, string>>({});
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -25,6 +28,8 @@ export default function ExportPage() {
   const [copiedRem, setCopiedRem] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedTradeoff, setCopiedTradeoff] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [qrSvg, setQrSvg] = useState('');
   const [briefFilter, setBriefFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const mcqPicks = st.mcqPicks ?? {};
@@ -389,6 +394,16 @@ export default function ExportPage() {
         )}`
       : '';
 
+  useEffect(() => {
+    if (!portalUrl) {
+      setQrSvg('');
+      return;
+    }
+    QRCode.toString(portalUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'L' })
+      .then(setQrSvg)
+      .catch(() => setQrSvg(''));
+  }, [portalUrl]);
+
   const finalText =
     `PROJECT BRIEF\nReadiness: ${readiness}% | Verified Sources: 100%\n\n` +
     st.briefLines.map((l) => `• ${l.title}: ${l.value}`).join('\n');
@@ -448,6 +463,25 @@ export default function ExportPage() {
             placeholder='e.g. "3 to 5 pages, within 1 week, static pages" or "1A, 2C"'
           />
 
+          {/* Reference Website Block */}
+          <div style={{ marginTop: 12 }}>
+            <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.1em', marginBottom: 6 }}>
+              REFERENCE WEBSITES (OPTIONAL LINKS)
+            </div>
+            <input
+              type="text"
+              className="brief-edit"
+              style={{ width: '100%', fontSize: 12 }}
+              value={st.referenceWebsites ?? ''}
+              onChange={(e) => {
+                const updated = { ...st, referenceWebsites: e.target.value };
+                saveState(updated);
+                setSt(updated);
+              }}
+              placeholder="Paste 1–3 reference URLs, e.g. https://stripe.com, https://linear.app"
+            />
+          </div>
+
           <div style={{ display: 'flex', gap: 10, marginTop: 10, marginBottom: 16, flexWrap: 'wrap' }}>
             <button className="btn-solid" type="button" onClick={() => applyWrittenReply()}>
               MATCH &amp; APPLY
@@ -473,6 +507,15 @@ export default function ExportPage() {
                 <a className="btn-line" href={portalUrl} target="_blank" rel="noopener noreferrer">
                   PREVIEW PORTAL &rarr;
                 </a>
+                <button
+                  className="btn-line"
+                  type="button"
+                  onClick={() => setShowQr(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <QrCode size={14} />
+                  <span>SHOW QR CODE</span>
+                </button>
               </>
             )}
           </div>
@@ -729,6 +772,79 @@ export default function ExportPage() {
           </div>
         </div>
       </div>
+
+      {showQr && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 65,
+            background: 'rgba(0,0,0,0.82)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+          onClick={() => setShowQr(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: 360,
+              width: '100%',
+              background: '#080c0b',
+              border: '1px solid var(--green)',
+              padding: 22,
+              textAlign: 'center',
+            }}
+          >
+            <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.12em' }}>
+              SCAN TO ANSWER ON PHONE
+            </div>
+            <div style={{ fontSize: 17, fontWeight: 400, marginTop: 4, marginBottom: 14 }}>
+              Client Reply Portal QR
+            </div>
+            {qrSvg ? (
+              <div
+                style={{
+                  background: '#ffffff',
+                  padding: 12,
+                  borderRadius: 10,
+                  display: 'inline-block',
+                  marginBottom: 14,
+                  width: 244,
+                  height: 244,
+                }}
+                dangerouslySetInnerHTML={{ __html: qrSvg }}
+              />
+            ) : (
+              <div className="mono" style={{ padding: 40, fontSize: 11, color: 'var(--muted)' }}>
+                Generating QR...
+              </div>
+            )}
+            <div className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 16 }}>
+              Scan with any phone camera. Client taps A/B/C + adds a note — Readiness updates here automatically.
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn-solid"
+                onClick={() => {
+                  navigator.clipboard?.writeText(portalUrl);
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 1500);
+                }}
+              >
+                {copiedLink ? 'COPIED LINK!' : 'COPY LINK'}
+              </button>
+              <button type="button" className="btn-line" onClick={() => setShowQr(false)}>
+                CLOSE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </BriefReadyShell>
   );
 }

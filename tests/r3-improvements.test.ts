@@ -222,3 +222,23 @@ describe('Round 3 Judge Mode: 1,200+ Random Adversarial & Fake-AI Edge Cases', (
     expect(totalRejected).toBe(1200);
   });
 });
+
+describe('Round 3 Domain Checklists: Industry Edge-Case Questions Included', () => {
+  it('includes the new edge-case missing fields across all 7 project domains', async () => {
+    const cases: Array<[string, string]> = [
+      ['Build a modern website', 'revisions_handover'],
+      ['Build a mobile app for iOS and Android', 'offline_sync'],
+      ['Design a minimal logo for my brand', 'source_ip'],
+      ['Build a 2D platformer game in Unity', 'engine_ip'],
+      ['Edit a promo video for YouTube', 'raw_licensing'],
+      ['Build an AI chatbot for WhatsApp', 'api_billing'],
+      ['Need help with an upcoming digital project', 'revisions_handover'],
+    ];
+
+    for (const [msg, expectedField] of cases) {
+      const res = await analyzeRequest(msg);
+      const missingFields = res.missing.map((m) => m.field);
+      expect(missingFields).toContain(expectedField);
+    }
+  });
+});

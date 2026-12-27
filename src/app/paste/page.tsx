@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { FileAudio, ImagePlus, Mic, Square, Upload } from 'lucide-react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import {
   analyzeInstantPreview,
   analyzeViaBackend,
+  EMPTY_STATE,
   loadState,
   maskPIIPreview,
   PRESETS,
@@ -14,12 +16,13 @@ import {
 
 export default function PastePage() {
   const router = useRouter();
-  const [st, setSt] = useState<BriefReadyState>(() => loadState());
+  const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [running, setRunning] = useState(false);
   const [intakeStatus, setIntakeStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [activeIntake, setActiveIntake] = useState<'screenshot' | 'voice_upload' | 'voice_record' | null>(null);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
+  const [dragTarget, setDragTarget] = useState<'screenshot' | 'voice_upload' | null>(null);
   const reqSeq = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +104,27 @@ export default function PastePage() {
     } finally {
       setActiveIntake(null);
     }
+  }
+
+  function handleDropMedia(e: DragEvent<HTMLDivElement>, target: 'screenshot' | 'voice_upload') {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragTarget(null);
+    if (activeIntake !== null || recording) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(name);
+    const isAudio = file.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|opus|aac|webm)$/.test(name);
+    if (target === 'screenshot' && isAudio && !isImage) {
+      handleMediaUpload(file, 'voice_upload');
+      return;
+    }
+    if (target === 'voice_upload' && isImage && !isAudio) {
+      handleMediaUpload(file, 'screenshot');
+      return;
+    }
+    handleMediaUpload(file, target);
   }
 
   async function toggleVoiceRecording() {
@@ -213,23 +237,23 @@ export default function PastePage() {
             </button>
           </div>
 
-          {/* Multimodal Intake: Screenshot OCR & Voice Note */}
+          {/* Multimodal Intake: Drag & Drop Screenshot OCR, Voice Note & Live Record */}
           <div
             style={{
               marginTop: 12,
-              padding: '10px 12px',
+              padding: '12px',
               border: '1px dashed var(--line)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
+              flexDirection: 'column',
               gap: 10,
-              flexWrap: 'wrap',
             }}
           >
-            <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
-              MULTIMODAL INTAKE // SCREENSHOT OCR OR VOICE NOTE
+            <div className="mono" style={{ fontSize: 10, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Upload size={12} />
+              <span>MULTIMODAL INTAKE // DRAG &amp; DROP OR CLICK</span>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
               <input
                 ref={imgInputRef}
                 type="file"
@@ -240,38 +264,118 @@ export default function PastePage() {
               <input
                 ref={audioInputRef}
                 type="file"
-                accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4"
+                accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/opus,audio/aac,audio/webm,audio/mp4"
                 style={{ display: 'none' }}
                 onChange={(e) => handleMediaUpload(e.target.files?.[0], 'voice_upload')}
               />
-              <button
-                className="btn-line"
-                type="button"
-                disabled={activeIntake !== null || recording}
-                onClick={() => imgInputRef.current?.click()}
+
+              {/* 1. Drag & Drop Screenshot */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (activeIntake === null && !recording) imgInputRef.current?.click();
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && activeIntake === null && !recording) {
+                    e.preventDefault();
+                    imgInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragTarget('screenshot');
+                }}
+                onDragLeave={() => setDragTarget((prev) => (prev === 'screenshot' ? null : prev))}
+                onDrop={(e) => handleDropMedia(e, 'screenshot')}
+                style={{
+                  border: dragTarget === 'screenshot' ? '1.5px dashed var(--green)' : '1px dashed var(--line-strong)',
+                  background: dragTarget === 'screenshot' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255,255,255,0.02)',
+                  padding: '10px 10px',
+                  cursor: activeIntake !== null || recording ? 'not-allowed' : 'pointer',
+                  opacity: activeIntake !== null && activeIntake !== 'screenshot' ? 0.55 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                  transition: 'border-color 0.15s ease, background 0.15s ease',
+                }}
               >
-                {activeIntake === 'screenshot' ? 'READING...' : 'UPLOAD SCREENSHOT'}
-              </button>
-              <button
-                className="btn-line"
-                type="button"
-                disabled={activeIntake !== null || recording}
-                onClick={() => audioInputRef.current?.click()}
+                <ImagePlus size={18} style={{ color: 'var(--green)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="mono" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text)' }}>
+                    {activeIntake === 'screenshot' ? 'READING...' : 'UPLOAD SCREENSHOT'}
+                  </div>
+                  <div className="mono" style={{ fontSize: 9, color: 'var(--muted)' }}>
+                    Drop PNG/JPG or click
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Drag & Drop Voice Note */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (activeIntake === null && !recording) audioInputRef.current?.click();
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && activeIntake === null && !recording) {
+                    e.preventDefault();
+                    audioInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragTarget('voice_upload');
+                }}
+                onDragLeave={() => setDragTarget((prev) => (prev === 'voice_upload' ? null : prev))}
+                onDrop={(e) => handleDropMedia(e, 'voice_upload')}
+                style={{
+                  border: dragTarget === 'voice_upload' ? '1.5px dashed var(--green)' : '1px dashed var(--line-strong)',
+                  background: dragTarget === 'voice_upload' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255,255,255,0.02)',
+                  padding: '10px 10px',
+                  cursor: activeIntake !== null || recording ? 'not-allowed' : 'pointer',
+                  opacity: activeIntake !== null && activeIntake !== 'voice_upload' ? 0.55 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                  transition: 'border-color 0.15s ease, background 0.15s ease',
+                }}
               >
-                {activeIntake === 'voice_upload' ? 'READING...' : 'UPLOAD VOICE NOTE'}
-              </button>
+                <FileAudio size={18} style={{ color: 'var(--green)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="mono" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text)' }}>
+                    {activeIntake === 'voice_upload' ? 'READING...' : 'UPLOAD VOICE NOTE'}
+                  </div>
+                  <div className="mono" style={{ fontSize: 9, color: 'var(--muted)' }}>
+                    Drop MP3/WAV/M4A
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Live Voice Record */}
               <button
                 className={recording ? 'btn-solid' : 'btn-line'}
                 type="button"
                 disabled={activeIntake !== null}
-                style={recording ? { background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' } : undefined}
+                style={{
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  ...(recording ? { background: 'var(--red)', borderColor: 'var(--red)', color: '#fff' } : {}),
+                }}
                 onClick={toggleVoiceRecording}
               >
-                {recording
-                  ? `STOP REC (0:${String(recSeconds).padStart(2, '0')})`
-                  : activeIntake === 'voice_record'
-                    ? 'TRANSCRIBING...'
-                    : 'RECORD VOICE'}
+                {recording ? <Square size={15} /> : <Mic size={16} style={{ color: 'var(--green)' }} />}
+                <span>
+                  {recording
+                    ? `STOP REC (0:${String(recSeconds).padStart(2, '0')})`
+                    : activeIntake === 'voice_record'
+                      ? 'TRANSCRIBING...'
+                      : 'RECORD VOICE'}
+                </span>
               </button>
             </div>
           </div>

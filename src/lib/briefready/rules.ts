@@ -91,6 +91,11 @@ const CONFIRMED_PATTERNS: CandidatePattern[] = [
     regex:
       /\bfor\s+(?:(?:my|our|a|an|the)\s+)?(?:local\s+)?(?:bakery|restaurant|cafe|coffee\s+shop|architecture\s+studio|design\s+studio|fitness\s+studio|dental\s+clinic|law\s+firm|clothing\s+brand|saas\s+startup|business|gym|clinic|hospital|school|college|startup|agency|salon|boutique|hotel|real\s+estate|small\s+businesses|b2b\s+clients|b2c\s+customers|customers|students|patients|shoppers)\b/gi,
   },
+  // Explicit reference websites / URLs
+  {
+    category: 'design',
+    regex: /\bhttps?:\/\/[^\s<>"']+/gi,
+  },
   // Constraints (hosting / domain / compliance)
   {
     category: 'constraint',

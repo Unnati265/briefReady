@@ -160,6 +160,54 @@ export const WEBSITE_CHECKLIST: ChecklistField[] = [
     ],
     detectionPatterns: [/\b(approver|sign[- ]?off|stakeholder|decision maker|partner will review)\b/i],
   },
+  {
+    field: 'revisions_handover',
+    label: 'Revisions & post-launch handover',
+    blocking: 'low',
+    question: 'How many revision rounds are included, and who handles post-launch updates?',
+    options: [
+      { key: 'A', text: '2 revision rounds + client self-manages' },
+      { key: 'B', text: '2 revision rounds + Loom training handover' },
+      { key: 'C', text: 'Ongoing maintenance retainer needed' },
+    ],
+    detectionPatterns: [/\b(revisions?|retainer|maintenance|handover|post[- ]launch|updates)\b/i],
+  },
+  {
+    field: 'integrations',
+    label: 'Third-party CRM, payment & tool integrations',
+    blocking: 'medium',
+    question: 'Which third-party tools (CRM, Stripe/Razorpay, Calendly, Mailchimp) must connect?',
+    options: [
+      { key: 'A', text: 'None — standalone site only' },
+      { key: 'B', text: 'Standard embeds (Analytics, Calendly, Mailchimp)' },
+      { key: 'C', text: 'Custom API, CRM sync, or payment gateway' },
+    ],
+    detectionPatterns: [/\b(crm|hubspot|mailchimp|calendly|zapier|stripe|razorpay|paypal|integration)\b/i],
+  },
+  {
+    field: 'accessibility_seo',
+    label: 'SEO, multilingual & accessibility',
+    blocking: 'low',
+    question: 'Do you need technical SEO setup, multiple languages, or WCAG accessibility?',
+    options: [
+      { key: 'A', text: 'Basic on-page SEO & English only' },
+      { key: 'B', text: 'Full SEO metadata + WCAG AA accessibility' },
+      { key: 'C', text: 'Multilingual / multi-currency support' },
+    ],
+    detectionPatterns: [/\b(seo|wcag|ada|accessibility|multilingual|multi[- ]currency|languages)\b/i],
+  },
+  {
+    field: 'references_dislikes',
+    label: 'Reference sites & styles to avoid',
+    blocking: 'low',
+    question: 'Do you have 2–3 reference sites you like, or styles/colors to strictly avoid?',
+    options: [
+      { key: 'A', text: 'Will share 2–3 reference links' },
+      { key: 'B', text: 'Avoid dark/heavy themes — keep bright & clean' },
+      { key: 'C', text: 'Open to designer recommendation' },
+    ],
+    detectionPatterns: [/\b(reference|inspiration|competitor|avoid|dislike|don\'t want)\b/i],
+  },
 ];
 
 export const MOBILE_APP_CHECKLIST: ChecklistField[] = [
@@ -213,10 +261,49 @@ export const MOBILE_APP_CHECKLIST: ChecklistField[] = [
     ],
     detectionPatterns: [/\b(app store|play store|developer account|publish)\b/i],
   },
+  {
+    field: 'offline_sync',
+    label: 'Offline mode & third-party APIs',
+    blocking: 'medium',
+    question: 'Does the app need offline mode, push notifications, or CRM/ERP APIs?',
+    options: [
+      { key: 'A', text: 'Online-only with standard auth/push' },
+      { key: 'B', text: 'Offline read cache + push notifications' },
+      { key: 'C', text: 'Full offline sync + external CRM/ERP APIs' },
+    ],
+    detectionPatterns: [/\b(offline|sync|push notification|crm|erp|gps|maps)\b/i],
+  },
+  {
+    field: 'compliance_privacy',
+    label: 'Compliance, age rating & privacy policy',
+    blocking: 'medium',
+    question: 'Are there compliance rules (GDPR/HIPAA/COPPA) or app-store privacy links needed?',
+    options: [
+      { key: 'A', text: 'Standard privacy policy + terms URL' },
+      { key: 'B', text: 'Kids/COPPA or strict GDPR data controls' },
+      { key: 'C', text: 'Healthcare (HIPAA) or finance compliance' },
+    ],
+    detectionPatterns: [/\b(gdpr|hipaa|coppa|compliance|age rating|privacy policy)\b/i],
+  },
+  {
+    field: 'monetization_billing',
+    label: 'App monetization & in-app billing',
+    blocking: 'medium',
+    question: 'How will users pay or unlock features inside the app?',
+    options: [
+      { key: 'A', text: 'Free app (no in-app payments)' },
+      { key: 'B', text: 'Stripe / external checkout' },
+      { key: 'C', text: 'Apple / Google In-App Purchases & subscriptions' },
+    ],
+    detectionPatterns: [/\b(in[- ]app purchase|iap|subscription|monetization|freemium|stripe)\b/i],
+  },
   WEBSITE_CHECKLIST.find((f) => f.field === 'audience')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'integrations')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'references_dislikes')!,
 ];
 
 export const LOGO_DESIGN_CHECKLIST: ChecklistField[] = [
@@ -253,9 +340,46 @@ export const LOGO_DESIGN_CHECKLIST: ChecklistField[] = [
     ],
     detectionPatterns: [/\b(svg|vector|print|packaging|social media|favicon|merch)\b/i],
   },
+  {
+    field: 'source_ip',
+    label: 'Vector source files & IP/trademark',
+    blocking: 'medium',
+    question: 'Which final vector files (.AI/.EPS/.SVG/.PDF) & copyright/trademark rights are needed?',
+    options: [
+      { key: 'A', text: 'PNG/SVG + full IP transfer on final pay' },
+      { key: 'B', text: 'Full vector kit (.AI/.EPS/.SVG/.PDF) + IP' },
+      { key: 'C', text: 'Full brand kit + trademark-ready variants' },
+    ],
+    detectionPatterns: [/\b(trademark|copyright|ip transfer|source file|ai file|eps)\b/i],
+  },
+  {
+    field: 'brand_personality',
+    label: 'Brand personality & traits to avoid',
+    blocking: 'medium',
+    question: 'Which 3–5 adjectives describe your brand personality (and any traits to avoid)?',
+    options: [
+      { key: 'A', text: 'Trustworthy, clean & corporate' },
+      { key: 'B', text: 'Bold, energetic & modern' },
+      { key: 'C', text: 'Warm, handmade & approachable' },
+    ],
+    detectionPatterns: [/\b(personality|adjectives|tone|vibe|trustworthy|edgy|playful)\b/i],
+  },
+  {
+    field: 'color_preferences',
+    label: 'Color palette & dislikes',
+    blocking: 'low',
+    question: 'Do you have preferred brand colors or colors to strictly avoid?',
+    options: [
+      { key: 'A', text: 'Client has exact hex/brand colors' },
+      { key: 'B', text: 'Open to palette — avoid neon/brights' },
+      { key: 'C', text: 'Designer chooses best monochrome + accent' },
+    ],
+    detectionPatterns: [/\b(hex|palette|color scheme|brand colors|avoid color)\b/i],
+  },
   WEBSITE_CHECKLIST.find((f) => f.field === 'audience')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
 ];
 
 export const GAME_DEV_CHECKLIST: ChecklistField[] = [
@@ -310,9 +434,48 @@ export const GAME_DEV_CHECKLIST: ChecklistField[] = [
     detectionPatterns: [/\b(sprites|3d models|sound effects|sfx|bgm|assets ready)\b/i],
     coveredByCategories: ['content'],
   },
+  {
+    field: 'engine_ip',
+    label: 'Engine & source code / asset licensing',
+    blocking: 'medium',
+    question: 'Which engine is preferred, and who owns source code & store asset licenses?',
+    options: [
+      { key: 'A', text: 'Unity / Godot — client owns full IP' },
+      { key: 'B', text: 'Unreal / Custom — licensed store assets' },
+      { key: 'C', text: 'Builder picks engine + standard IP handover' },
+    ],
+    detectionPatterns: [/\b(license|licensing|source code|ip|asset rights)\b/i],
+  },
+  {
+    field: 'core_mechanics',
+    label: 'Core gameplay loop & level count',
+    blocking: 'high',
+    question: 'How many levels/stages and what core gameplay mechanics are needed in v1?',
+    options: [
+      { key: 'A', text: '1 endless / arcade loop prototype' },
+      { key: 'B', text: '5–10 handcrafted levels + progression' },
+      { key: 'C', text: 'Full campaign + save/unlock system' },
+    ],
+    detectionPatterns: [/\b(levels?|stages?|gameplay|mechanics|endless|campaign|prototype)\b/i],
+  },
+  {
+    field: 'monetization_game',
+    label: 'Game monetization (free / ads / IAP)',
+    blocking: 'low',
+    question: 'Does the game need ads, in-app purchases, or Steam/store integration?',
+    options: [
+      { key: 'A', text: 'Free / demo build (no ads or IAP)' },
+      { key: 'B', text: 'Rewarded ads / banner monetization' },
+      { key: 'C', text: 'Paid store release or In-App Purchases' },
+    ],
+    detectionPatterns: [/\b(ads|admob|iap|in[- ]app|steam|monetization)\b/i],
+  },
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'integrations')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'references_dislikes')!,
 ];
 
 export const VIDEO_EDIT_CHECKLIST: ChecklistField[] = [
@@ -354,9 +517,36 @@ export const VIDEO_EDIT_CHECKLIST: ChecklistField[] = [
     detectionPatterns: [/\b(subtitles|captions|motion graphics|vfx|3d animation|color grade)\b/i],
     coveredByCategories: ['design'],
   },
+  {
+    field: 'raw_licensing',
+    label: 'Raw project files & music licensing',
+    blocking: 'medium',
+    question: 'Do you need raw project files (.prproj/.aep) & who covers music/stock licensing?',
+    options: [
+      { key: 'A', text: 'Final .MP4 only (free/client music)' },
+      { key: 'B', text: 'Final .MP4 + licensed stock & audio' },
+      { key: 'C', text: 'Final .MP4 + raw editable project files' },
+    ],
+    detectionPatterns: [/\b(prproj|aep|raw project|music license|stock footage|copyright)\b/i],
+  },
+  {
+    field: 'pacing_references',
+    label: 'Pacing style & reference videos',
+    blocking: 'low',
+    question: 'What pacing fits best, and can you share 1–2 reference videos?',
+    options: [
+      { key: 'A', text: 'Fast-paced retention / hook-driven cuts' },
+      { key: 'B', text: 'Calm, cinematic brand storytelling' },
+      { key: 'C', text: 'Educational / talking-head + clean callouts' },
+    ],
+    detectionPatterns: [/\b(pacing|cinematic|fast[- ]paced|reference video|retention)\b/i],
+  },
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'integrations')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'references_dislikes')!,
 ];
 
 export const AI_AUTOMATION_CHECKLIST: ChecklistField[] = [
@@ -397,9 +587,48 @@ export const AI_AUTOMATION_CHECKLIST: ChecklistField[] = [
     ],
     detectionPatterns: [/\b(handoff|human|escalate|guardrail|approval)\b/i],
   },
+  {
+    field: 'triggers_actions',
+    label: 'Workflow triggers & CRM actions',
+    blocking: 'high',
+    question: 'What triggers the automation, and where should results be sent (CRM/Sheets/Email)?',
+    options: [
+      { key: 'A', text: 'Chat Q&A only (no external writes)' },
+      { key: 'B', text: 'Log leads to Google Sheets / Email / Slack' },
+      { key: 'C', text: 'Two-way CRM / Calendar / Webhook actions' },
+    ],
+    detectionPatterns: [/\b(trigger|webhook|google sheets|email|slack|two[- ]way|crm)\b/i],
+  },
+  {
+    field: 'languages_tone',
+    label: 'Bot languages & brand tone',
+    blocking: 'low',
+    question: 'Which languages (English, Hinglish, regional) and tone should the AI use?',
+    options: [
+      { key: 'A', text: 'English only — concise & polite' },
+      { key: 'B', text: 'English + Hinglish / bilingual support' },
+      { key: 'C', text: 'Strict custom brand script & tone' },
+    ],
+    detectionPatterns: [/\b(hinglish|bilingual|multilingual|brand tone|persona)\b/i],
+  },
+  {
+    field: 'api_billing',
+    label: 'API billing & data privacy rules',
+    blocking: 'medium',
+    question: 'Who pays for ongoing LLM/API usage, and what data privacy rules apply?',
+    options: [
+      { key: 'A', text: 'Client owns API key & pays usage directly' },
+      { key: 'B', text: 'Monthly usage cap / managed retainer' },
+      { key: 'C', text: 'Strict PII masking / privacy compliance' },
+    ],
+    detectionPatterns: [/\b(api key|billing|token cost|gdpr|privacy|pii|hosting)\b/i],
+  },
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'integrations')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'references_dislikes')!,
 ];
 
 export const GENERAL_CHECKLIST: ChecklistField[] = [
@@ -410,6 +639,9 @@ export const GENERAL_CHECKLIST: ChecklistField[] = [
   WEBSITE_CHECKLIST.find((f) => f.field === 'deadline')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'budget')!,
   WEBSITE_CHECKLIST.find((f) => f.field === 'approver')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'revisions_handover')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'integrations')!,
+  WEBSITE_CHECKLIST.find((f) => f.field === 'references_dislikes')!,
 ];
 
 export const CHECKLISTS: Record<ProjectType, ChecklistField[]> = {

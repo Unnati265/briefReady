@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
-import { computeReadiness, loadState, type BriefReadyState } from '@/lib/briefready/clientStore';
+import { computeReadiness, EMPTY_STATE, loadState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { computeScopeHash, computeScopeRadar } from '@/lib/briefready/scopeRadar';
 
 interface FrozenBaseline {
@@ -15,7 +15,7 @@ interface FrozenBaseline {
 const FROZEN_STORAGE_KEY = 'briefready_frozen_baseline_v1';
 
 export default function FinalBriefPage() {
-  const [st, setSt] = useState<BriefReadyState>(() => loadState());
+  const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [copied, setCopied] = useState(false);
   const [scopeHash, setScopeHash] = useState<string>('');
   const [frozen, setFrozen] = useState<FrozenBaseline | null>(null);
@@ -123,6 +123,7 @@ export default function FinalBriefPage() {
       ? `\n\nOPEN DECISIONS (TO BE CONFIRMED)\n` + pending.map((l) => `• ${l.title}: ${l.value}`).join('\n')
       : '') +
     (st.clientNote ? `\n\nCLIENT NOTE\n${st.clientNote}` : '') +
+    (st.referenceWebsites?.trim() ? `\n\nREFERENCE WEBSITES\n${st.referenceWebsites.trim()}` : '') +
     `\n\nORIGINAL CLIENT REQUEST\n"${st.raw || 'No message provided'}"\n`;
 
   function downloadCleanMd() {
@@ -138,6 +139,7 @@ export default function FinalBriefPage() {
         ? `\n\n## Open Decisions (To Be Confirmed)\n` + pending.map((l) => `- **${l.title}:** ${l.value}`).join('\n')
         : '') +
       (st.clientNote ? `\n\n## Client Note\n> ${st.clientNote}` : '') +
+      (st.referenceWebsites?.trim() ? `\n\n## Reference Websites\n${st.referenceWebsites.trim()}` : '') +
       `\n\n## Original Client Message\n> ${st.raw || 'No message provided'}\n`;
 
     const a = document.createElement('a');
@@ -304,6 +306,27 @@ export default function FinalBriefPage() {
                 CLIENT NOTE
               </div>
               <div style={{ fontSize: 13.5, lineHeight: 1.5 }}>{st.clientNote}</div>
+            </div>
+          )}
+
+          {/* Reference Websites Block (if provided) */}
+          {st.referenceWebsites?.trim() && (
+            <div
+              className="print-card"
+              style={{
+                border: '1px solid var(--line)',
+                borderLeft: '3px solid var(--green)',
+                background: 'rgba(0,0,0,0.45)',
+                padding: '12px 16px',
+                marginBottom: 20,
+              }}
+            >
+              <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.1em', marginBottom: 4 }}>
+                REFERENCE WEBSITES
+              </div>
+              <div className="mono" style={{ fontSize: 12.5, lineHeight: 1.5, wordBreak: 'break-word' }}>
+                {st.referenceWebsites.trim()}
+              </div>
             </div>
           )}
 
