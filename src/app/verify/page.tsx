@@ -56,18 +56,29 @@ export default function VerifyPage() {
     };
   }, [updateBeam, st]);
 
-  let before = st.raw;
-  let match = '';
-  let after = '';
-  if (selected && selected.quote) {
-    const idx = typeof selected.start === 'number' ? selected.start : st.raw.toLowerCase().indexOf(selected.quote.toLowerCase());
-    const len = typeof selected.end === 'number' ? selected.end - selected.start! : selected.quote.length;
-    if (idx >= 0 && idx + len <= st.raw.length) {
-      before = st.raw.slice(0, idx);
-      match = st.raw.slice(idx, idx + len);
-      after = st.raw.slice(idx + len);
+  // Build non-overlapping annotated spans for all quoted items (Annotated Paper pins)
+  const annotatedSpans = (() => {
+    if (!st.raw) return [] as Array<{ itemIdx: number; start: number; end: number; type: 'CONFIRMED' | 'UNCLEAR' | 'MISSING' }>;
+    const rawList: Array<{ itemIdx: number; start: number; end: number; type: 'CONFIRMED' | 'UNCLEAR' | 'MISSING' }> = [];
+    st.items.forEach((it, idx) => {
+      if (!it.quote) return;
+      const s = typeof it.start === 'number' ? it.start : st.raw.toLowerCase().indexOf(it.quote.toLowerCase());
+      const e = typeof it.end === 'number' ? it.end : s >= 0 ? s + it.quote.length : -1;
+      if (s >= 0 && e > s && e <= st.raw.length) {
+        rawList.push({ itemIdx: idx, start: s, end: e, type: it.type });
+      }
+    });
+    rawList.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+    const nonOverlapping: typeof rawList = [];
+    let cursor = 0;
+    for (const sp of rawList) {
+      if (sp.start >= cursor) {
+        nonOverlapping.push(sp);
+        cursor = sp.end;
+      }
     }
-  }
+    return nonOverlapping;
+  })();
 
   function pickSpread(itemIdx: number, spreadOpt: [string, string]) {
     const nextItems = [...st.items];
@@ -130,16 +141,45 @@ export default function VerifyPage() {
           </div>
 
           <div className="source-pane">
-            {match ? (
-              <>
-                {before}
-                <span ref={quoteRef} className={selected?.type === 'UNCLEAR' ? 'hl-unc' : 'hl-conf'}>
-                  {match}
-                </span>
-                {after}
-              </>
+            {!st.raw ? (
+              'No message loaded. Go to 01 // PASTE & PII.'
+            ) : annotatedSpans.length === 0 ? (
+              st.raw
             ) : (
-              st.raw || 'No message loaded. Go to 01 // PASTE & PII.'
+              (() => {
+                const nodes: React.ReactNode[] = [];
+                let pos = 0;
+                annotatedSpans.forEach((sp, i) => {
+                  if (sp.start > pos) {
+                    nodes.push(<span key={`t-${i}`}>{st.raw.slice(pos, sp.start)}</span>);
+                  }
+                  const isActive = sp.itemIdx === sel;
+                  nodes.push(
+                    <span
+                      key={`pin-${sp.itemIdx}-${sp.start}`}
+                      ref={isActive ? quoteRef : undefined}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSel(sp.itemIdx)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSel(sp.itemIdx);
+                        }
+                      }}
+                      className={`anno-span ${sp.type === 'UNCLEAR' ? 'is-unc' : 'is-conf'} ${isActive ? 'is-active' : ''}`}
+                    >
+                      {st.raw.slice(sp.start, sp.end)}
+                      <span className="anno-pin">{sp.itemIdx + 1}</span>
+                    </span>
+                  );
+                  pos = sp.end;
+                });
+                if (pos < st.raw.length) {
+                  nodes.push(<span key="t-end">{st.raw.slice(pos)}</span>);
+                }
+                return nodes;
+              })()
             )}
           </div>
 
@@ -213,7 +253,12 @@ export default function VerifyPage() {
                   onClick={() => setSel(idx)}
                 >
                   <div className="ext-top">
-                    <span className="ext-title">{it.title}</span>
+                    <span className="ext-title">
+                      <span className="mono" style={{ fontSize: 10, color: 'var(--green)', marginRight: 6 }}>
+                        #{idx + 1}
+                      </span>
+                      {it.title}
+                    </span>
                     <span className={`badge ${bCls}`}>{it.type}</span>
                   </div>
                   <div className="ext-quote">

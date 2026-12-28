@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WalkthroughSection } from '@/components/walkthrough/WalkthroughSection';
+import { TornPaperBotsSection } from '@/components/TornPaperBotsSection';
 
 export default function IntroPage() {
   const router = useRouter();
@@ -56,11 +57,49 @@ export default function IntroPage() {
               type="button"
               onClick={handleStart}
               disabled={loading}
-              style={{ borderColor: 'var(--green)', padding: '28px 26px' }}
+              onMouseMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                const x = e.clientX - r.left;
+                const y = e.clientY - r.top;
+                const rx = (((y / r.height) - 0.5) * -8).toFixed(2);
+                const ry = (((x / r.width) - 0.5) * 8).toFixed(2);
+                e.currentTarget.style.setProperty('--mx', `${x}px`);
+                e.currentTarget.style.setProperty('--my', `${y}px`);
+                e.currentTarget.style.setProperty('--rx', `${rx}deg`);
+                e.currentTarget.style.setProperty('--ry', `${ry}deg`);
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.setProperty('--rx', '0deg');
+                e.currentTarget.style.setProperty('--ry', '0deg');
+              }}
             >
-              <div className="intro-opt-num">START WORKSPACE // 01 &rarr; 04</div>
-              <div className="intro-opt-title" style={{ fontSize: 20, marginBottom: 8 }}>
-                {loading ? 'Opening BriefReady...' : 'Open BriefReady →'}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div className="intro-opt-num" style={{ marginBottom: 0 }}>
+                  START WORKSPACE // 01 &rarr; 04
+                </div>
+                <span
+                  className="mono"
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    letterSpacing: '0.12em',
+                    color: '#a7f3d0',
+                    background: 'rgba(16, 185, 129, 0.2)',
+                    border: '1px solid #34d399',
+                    padding: '2px 8px',
+                  }}
+                >
+                  READY
+                </span>
+              </div>
+              <div className="intro-opt-title" style={{ fontSize: 21, fontWeight: 600, marginBottom: 8 }}>
+                {loading ? (
+                  'Opening BriefReady...'
+                ) : (
+                  <>
+                    Open BriefReady <span className="intro-opt-arrow">&rarr;</span>
+                  </>
+                )}
               </div>
               <div className="intro-opt-desc">
                 Paste a client message, check exact verified quotes, send quick A/B/C questions, and export a clear brief.
@@ -74,6 +113,8 @@ export default function IntroPage() {
           <span>SCROLL TO EXPLORE WORKFLOW ↓</span>
         </div>
       </div>
+
+      <TornPaperBotsSection />
 
       <WalkthroughSection onStart={handleStart} loading={loading} />
     </>

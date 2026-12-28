@@ -30,6 +30,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [dashDrawerOpen, setDashDrawerOpen] = useState(false);
+  const [gustIdx, setGustIdx] = useState<number | null>(null);
   const [fakeAttackResult, setFakeAttackResult] = useState<{
     proposed: string;
     accepted: boolean;
@@ -101,7 +102,16 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             const activeIdx = TABS.findIndex((x) => x.href === pathname);
             const isDone = activeIdx > idx;
             return (
-              <Link key={t.href} href={t.href} className={`tab-btn ${isActive ? 'active' : ''}`}>
+              <Link
+                key={t.href}
+                href={t.href}
+                onClick={() => {
+                  setGustIdx(idx);
+                  setTimeout(() => setGustIdx((cur) => (cur === idx ? null : cur)), 950);
+                }}
+                className={`tab-btn ${isActive ? 'active' : ''} ${gustIdx === idx ? 'is-wind' : ''}`}
+              >
+                <span className="paper-pin" aria-hidden="true" />
                 <span className={`step-badge ${isActive ? 'on' : isDone ? 'done' : ''}`}>
                   {isDone ? '✓' : t.num}
                 </span>

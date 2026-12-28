@@ -10,6 +10,7 @@ declare global {
 
 interface WalkthroughScene3DProps {
   activeStep: number;
+  pacedProgress?: number;
   visible: boolean;
   reducedMotion: boolean;
 }
@@ -17,16 +18,18 @@ interface WalkthroughScene3DProps {
 /**
  * Lightweight, lazy Three.js backdrop behind the sticky walkthrough stage.
  * - Renders only when `visible` is true (paused offscreen).
+ * - Scrubs camera & geometry continuously with `pacedProgress` (Ravel-style).
  * - Cleans up all geometries, materials, and WebGL renderer on unmount.
- * - Falls back gracefully to CSS atmosphere if WebGL / Three.js is unavailable.
  */
 export function WalkthroughScene3D({
   activeStep,
+  pacedProgress = activeStep,
   visible,
   reducedMotion,
 }: WalkthroughScene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stepRef = useRef(activeStep);
+  const pacedRef = useRef(pacedProgress);
   const visibleRef = useRef(visible);
   const reducedRef = useRef(reducedMotion);
   const [webglReady, setWebglReady] = useState(true);
@@ -34,6 +37,10 @@ export function WalkthroughScene3D({
   useEffect(() => {
     stepRef.current = activeStep;
   }, [activeStep]);
+
+  useEffect(() => {
+    pacedRef.current = pacedProgress;
+  }, [pacedProgress]);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -197,40 +204,53 @@ export function WalkthroughScene3D({
       lastTime = now;
       const t = now * 0.001;
       const s = stepRef.current;
+      const p = Math.max(0, Math.min(4.85, pacedRef.current));
+      const i0 = Math.min(4, Math.floor(p));
+      const i1 = Math.min(4, i0 + 1);
+      const frac = p - i0;
 
-      // Step-specific target geometry states
+      // Step-specific target geometry & camera states (interpolated continuously by scroll)
       const targets = [
-        // 01 Input: calm open rings
-        { ringScale: 1.15, innerOp: 0.16, coreOp: 0.12, frameOp: 0.06, ringRotX: 1.15, ringColor: 0x087a50 },
-        // 02 Analyze: active geometric core + tilted scanner rings
-        { ringScale: 1.0, innerOp: 0.42, coreOp: 0.55, frameOp: 0.08, ringRotX: 0.45, ringColor: 0x10b981 },
-        // 03 Clarify: horizontal communication plane
-        { ringScale: 1.08, innerOp: 0.3, coreOp: 0.16, frameOp: 0.12, ringRotX: 1.38, ringColor: 0x10b981 },
-        // 04 Structure: rectangular document frame rises
-        { ringScale: 1.18, innerOp: 0.18, coreOp: 0.08, frameOp: 0.36, ringRotX: 0.9, ringColor: 0xd7cdb7 },
-        // 05 Protect: locked emerald perimeter + gold radar hint
-        { ringScale: 1.24, innerOp: 0.36, coreOp: 0.14, frameOp: 0.52, ringRotX: 0.2, ringColor: 0xe6b85c },
+        // 01 Input: wide horizon, calm open rings
+        { ringScale: 1.25, innerOp: 0.18, coreOp: 0.14, frameOp: 0.06, ringRotX: 1.15, ringColor: 0x087a50, camX: -0.9, camY: 0.55, camZ: 7.4 },
+        // 02 Analyze: zoom in to active geometric core + tilted scanner rings
+        { ringScale: 1.0, innerOp: 0.48, coreOp: 0.62, frameOp: 0.08, ringRotX: 0.45, ringColor: 0x10b981, camX: 0.85, camY: 0.25, camZ: 5.5 },
+        // 03 Clarify: sweep across horizontal communication plane
+        { ringScale: 1.12, innerOp: 0.34, coreOp: 0.18, frameOp: 0.16, ringRotX: 1.38, ringColor: 0xe6b85c, camX: -0.7, camY: -0.15, camZ: 6.1 },
+        // 04 Structure: close-up rectangular document frame rises
+        { ringScale: 1.22, innerOp: 0.22, coreOp: 0.1, frameOp: 0.42, ringRotX: 0.85, ringColor: 0xd7cdb7, camX: 0.35, camY: 0.15, camZ: 5.2 },
+        // 05 Protect: pull back to reveal locked perimeter
+        { ringScale: 1.32, innerOp: 0.38, coreOp: 0.16, frameOp: 0.58, ringRotX: 0.2, ringColor: 0xc8101a, camX: 0.0, camY: 0.25, camZ: 7.8 },
       ];
-      const tgt = targets[s] ?? targets[0];
-      const lerp = reducedRef.current ? 1 : Math.min(dt * 4.5, 1);
+      const t0 = targets[i0] ?? targets[0];
+      const t1 = targets[i1] ?? targets[4];
+      const mix = (a: number, b: number) => a + (b - a) * frac;
+      const tgtColor = new THREE.Color(t0.ringColor).lerp(new THREE.Color(t1.ringColor), frac);
+      const lerp = reducedRef.current ? 1 : Math.min(dt * 8.0, 1);
 
-      outerRing.scale.x += (tgt.ringScale - outerRing.scale.x) * lerp;
-      outerRing.scale.y += (tgt.ringScale - outerRing.scale.y) * lerp;
-      outerRing.rotation.x += (tgt.ringRotX - outerRing.rotation.x) * lerp;
-      innerRingMat.opacity += (tgt.innerOp - innerRingMat.opacity) * lerp;
-      coreMat.opacity += (tgt.coreOp - coreMat.opacity) * lerp;
-      frameMat.opacity += (tgt.frameOp - frameMat.opacity) * lerp;
-      outerRingMat.color.lerp(new THREE.Color(tgt.ringColor), lerp * 0.6);
+      outerRing.scale.x += (mix(t0.ringScale, t1.ringScale) - outerRing.scale.x) * lerp;
+      outerRing.scale.y += (mix(t0.ringScale, t1.ringScale) - outerRing.scale.y) * lerp;
+      outerRing.rotation.x += (mix(t0.ringRotX, t1.ringRotX) - outerRing.rotation.x) * lerp;
+      innerRingMat.opacity += (mix(t0.innerOp, t1.innerOp) - innerRingMat.opacity) * lerp;
+      coreMat.opacity += (mix(t0.coreOp, t1.coreOp) - coreMat.opacity) * lerp;
+      frameMat.opacity += (mix(t0.frameOp, t1.frameOp) - frameMat.opacity) * lerp;
+      outerRingMat.color.lerp(tgtColor, lerp * 0.75);
 
       if (!reducedRef.current) {
-        outerRing.rotation.z += dt * (s === 1 ? 0.38 : 0.12);
-        innerRing.rotation.y += dt * (s === 1 ? 0.48 : 0.16);
+        camera.position.x += (mix(t0.camX, t1.camX) - camera.position.x) * lerp;
+        camera.position.y += (mix(t0.camY, t1.camY) - camera.position.y) * lerp;
+        camera.position.z += (mix(t0.camZ, t1.camZ) - camera.position.z) * lerp;
+        camera.lookAt(0, 0, 0);
+
+        rig.rotation.y = (p - 2.0) * 0.28;
+        outerRing.rotation.z += dt * (s === 1 ? 0.38 : 0.14);
+        innerRing.rotation.y += dt * (s === 1 ? 0.48 : 0.18);
         innerRing.rotation.x = Math.sin(t * 0.4) * 0.28 + 0.35;
-        coreWire.rotation.y += dt * (s === 1 ? 0.55 : 0.15);
+        coreWire.rotation.y += dt * (s === 1 ? 0.55 : 0.16);
         coreWire.rotation.x += dt * 0.18;
-        frameBox.rotation.y = Math.sin(t * 0.35) * 0.08;
+        frameBox.rotation.y = Math.sin(t * 0.35) * 0.08 + p * 0.12;
         frameBox.rotation.x = Math.cos(t * 0.28) * 0.04;
-        pts.rotation.y = t * 0.05;
+        pts.rotation.y = t * 0.05 + p * 0.2;
       }
 
       renderer.render(scene, camera);
