@@ -46,8 +46,7 @@ export default function IntroPage() {
               Honest Brief Out.
             </h1>
             <p className="intro-sub">
-              Paste any messy WhatsApp or email message from a client. BriefReady pulls out only what they actually said,
-              spots vague words and missing details, and writes easy A/B/C questions—without ever guessing.
+              Paste any client message. BriefReady extracts exact quotes, flags gaps, and builds A/B/C questions—zero guessing.
             </p>
           </div>
 
