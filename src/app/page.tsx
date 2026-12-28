@@ -42,18 +42,18 @@ export default function IntroPage() {
         <div className="intro-center">
           <div className="intro-left">
             <h1 className="intro-h1">
-              Vague Request In.
+              Messy Chats In.
               <br />
-              Honest Brief Out.
+              <span className="intro-h1-accent">Honest Briefs Out.</span>
             </h1>
             <p className="intro-sub">
-              Paste any client message. BriefReady extracts exact quotes, flags gaps, and builds A/B/C questions—zero guessing.
+              Drop any WhatsApp thread, screenshot, or voice note. BriefReady quotes only what the client actually said, catches missing scope, and writes 1-tap A/B/C questions.
             </p>
           </div>
 
           <div className="intro-options">
             <button
-              className="intro-opt"
+              className={`intro-opt intro-pin-paper ${loading ? 'is-fluttering' : ''}`}
               type="button"
               onClick={handleStart}
               disabled={loading}
@@ -61,48 +61,52 @@ export default function IntroPage() {
                 const r = e.currentTarget.getBoundingClientRect();
                 const x = e.clientX - r.left;
                 const y = e.clientY - r.top;
-                const rx = (((y / r.height) - 0.5) * -8).toFixed(2);
-                const ry = (((x / r.width) - 0.5) * 8).toFixed(2);
+                const nx = x / r.width - 0.5;
+                const ny = y / r.height - 0.5;
+                const rx = (ny * -7).toFixed(2);
+                const ry = (nx * 9).toFixed(2);
+                const rz = (-nx * 3.8).toFixed(2);
                 e.currentTarget.style.setProperty('--mx', `${x}px`);
                 e.currentTarget.style.setProperty('--my', `${y}px`);
                 e.currentTarget.style.setProperty('--rx', `${rx}deg`);
                 e.currentTarget.style.setProperty('--ry', `${ry}deg`);
+                e.currentTarget.style.setProperty('--rz', `${rz}deg`);
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.setProperty('--rx', '0deg');
                 e.currentTarget.style.setProperty('--ry', '0deg');
+                e.currentTarget.style.setProperty('--rz', '0deg');
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              {/* 3D Push-pin anchoring the hanging paper */}
+              <span className="intro-pin" aria-hidden="true">
+                <span className="intro-pin-shadow" />
+                <span className="intro-pin-needle" />
+                <span className="intro-pin-head" />
+              </span>
+
+              {/* Subtle paper corner curl */}
+              <span className="intro-paper-fold" aria-hidden="true" />
+
+              <div className="intro-paper-top">
                 <div className="intro-opt-num" style={{ marginBottom: 0 }}>
-                  START WORKSPACE // 01 &rarr; 04
+                  WORKSPACE // 01 &rarr; 04
                 </div>
-                <span
-                  className="mono"
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    letterSpacing: '0.12em',
-                    color: '#a7f3d0',
-                    background: 'rgba(16, 185, 129, 0.2)',
-                    border: '1px solid #34d399',
-                    padding: '2px 8px',
-                  }}
-                >
-                  READY
-                </span>
+                <span className="intro-paper-stamp">READY</span>
               </div>
-              <div className="intro-opt-title" style={{ fontSize: 21, fontWeight: 600, marginBottom: 8 }}>
+
+              <div className="intro-opt-title">
                 {loading ? (
                   'Opening BriefReady...'
                 ) : (
                   <>
-                    Open BriefReady <span className="intro-opt-arrow">&rarr;</span>
+                    Start New Brief <span className="intro-opt-arrow">&rarr;</span>
                   </>
                 )}
               </div>
+
               <div className="intro-opt-desc">
-                Paste a client message, check exact verified quotes, send quick A/B/C questions, and export a clear brief.
+                Paste client messages, verify every quote word-for-word, send quick A/B/C clarifications, and export a scope-locked brief.
               </div>
             </button>
           </div>

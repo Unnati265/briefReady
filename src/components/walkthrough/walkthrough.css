@@ -502,7 +502,17 @@
     inset 0 1px 0 rgba(215, 205, 183, 0.12);
   overflow: clip;
   perspective: 1400px;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.bw-scene-layer {
+  position: absolute;
+  inset: 0;
+  padding: 54px 28px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
 }
 
 /* Stage shifts smoothly opposite each Ravel editorial beat so type & UI frame each other */

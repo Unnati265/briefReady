@@ -52,6 +52,11 @@ export function HandshakeCanvas() {
       return g;
     }
 
+    const leftHandGroup = new THREE.Group();
+    const rightHandGroup = new THREE.Group();
+    shakeGroup.add(leftHandGroup);
+    shakeGroup.add(rightHandGroup);
+
     // LEFT: Client Arm + Cuff + Hand
     [
       { x: -1.10, y: -0.17, w: 0.72, op: 0.75 },
@@ -61,23 +66,23 @@ export function HandshakeCanvas() {
       const a = wireBox(seg.w, 0.44, 0.44, 0xffffff, seg.op, 0x1e2024);
       a.position.set(seg.x, seg.y, 0);
       a.rotation.z = 0.18;
-      shakeGroup.add(a);
+      leftHandGroup.add(a);
     });
     const clientCuff = wireBox(0.32, 0.5, 0.5, 0xfbbf24, 0.95, 0x2b2210);
     clientCuff.position.set(-0.65, -0.08, 0);
     clientCuff.rotation.z = 0.18;
-    shakeGroup.add(clientCuff);
+    leftHandGroup.add(clientCuff);
 
     const clientPalm = wireBox(0.68, 0.48, 0.26, 0xffffff, 0.98, 0x26292e);
     clientPalm.position.set(-0.18, 0.02, 0.05);
     clientPalm.rotation.z = 0.08;
-    shakeGroup.add(clientPalm);
+    leftHandGroup.add(clientPalm);
 
     for (let i = 0; i < 4; i++) {
       const f = wireBox(0.36, 0.1, 0.3, 0xffffff, 0.98, 0x2b2e33);
       f.position.set(0.14, 0.18 - i * 0.12, -0.02);
       f.rotation.z = -0.25;
-      shakeGroup.add(f);
+      leftHandGroup.add(f);
     }
 
     // RIGHT: Owner Arm + Cuff + Hand
@@ -89,28 +94,28 @@ export function HandshakeCanvas() {
       const a = wireBox(seg.w, 0.44, 0.44, 0x34d399, seg.op, 0x0f241d);
       a.position.set(seg.x, seg.y, 0);
       a.rotation.z = -0.18;
-      shakeGroup.add(a);
+      rightHandGroup.add(a);
     });
     const ownerCuff = wireBox(0.32, 0.5, 0.5, 0x34d399, 1.0, 0x103326);
     ownerCuff.position.set(0.65, -0.08, 0);
     ownerCuff.rotation.z = -0.18;
-    shakeGroup.add(ownerCuff);
+    rightHandGroup.add(ownerCuff);
 
     const ownerPalm = wireBox(0.68, 0.48, 0.26, 0x34d399, 1.0, 0x14382b);
     ownerPalm.position.set(0.18, -0.02, -0.05);
     ownerPalm.rotation.z = -0.08;
-    shakeGroup.add(ownerPalm);
+    rightHandGroup.add(ownerPalm);
 
     const ownerThumb = wireBox(0.34, 0.11, 0.2, 0x34d399, 1.0, 0x14382b);
     ownerThumb.position.set(-0.08, 0.26, 0.14);
     ownerThumb.rotation.z = 0.35;
-    shakeGroup.add(ownerThumb);
+    rightHandGroup.add(ownerThumb);
 
     for (let i = 0; i < 4; i++) {
       const f = wireBox(0.36, 0.1, 0.3, 0x34d399, 1.0, 0x14382b);
       f.position.set(-0.14, -0.18 + i * 0.11, 0.02);
       f.rotation.z = 0.22;
-      shakeGroup.add(f);
+      rightHandGroup.add(f);
     }
 
     // Soft volumetric aura
@@ -136,49 +141,106 @@ export function HandshakeCanvas() {
     glowSprite.position.set(0, 0, -0.8);
     shakeGroup.add(glowSprite);
 
-    // Rising bokeh particles
-    const pCount = 220;
-    const pPos = new Float32Array(pCount * 3);
-    const pCol = new Float32Array(pCount * 3);
-    const palette = [new THREE.Color(0x34d399), new THREE.Color(0xfbbf24), new THREE.Color(0xffffff)];
-    const pMeta: { speed: number; drift: number; amp: number }[] = [];
-    for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 9.5;
-      pPos[i * 3 + 1] = (Math.random() - 0.5) * 5.5;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 4.5 - 0.5;
-      const c = palette[i % 3];
-      pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
-      pMeta.push({ speed: 0.004 + Math.random() * 0.007, drift: Math.random() * Math.PI * 2, amp: 0.002 + Math.random() * 0.003 });
+    // Tiny glowing flying BriefReady mini-bots behind the handshake (drifting like the original dots)
+    function makeMiniBotTexture(glowHex: string, eyeHex: string) {
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 96;
+      const ctx = c.getContext('2d')!;
+      ctx.clearRect(0, 0, 96, 96);
+
+      // Soft ambient halo
+      const halo = ctx.createRadialGradient(48, 50, 6, 48, 50, 44);
+      halo.addColorStop(0, glowHex);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, 96, 96);
+
+      // Antenna stem + glowing tip
+      ctx.strokeStyle = eyeHex;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(48, 28);
+      ctx.lineTo(48, 17);
+      ctx.stroke();
+
+      ctx.fillStyle = eyeHex;
+      ctx.beginPath();
+      ctx.arc(48, 15, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sleek rounded bot head
+      ctx.fillStyle = 'rgba(10, 20, 16, 0.92)';
+      ctx.strokeStyle = eyeHex;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(24, 28, 48, 38, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny side ears / thrusters
+      ctx.fillStyle = eyeHex;
+      ctx.fillRect(19, 41, 4, 12);
+      ctx.fillRect(73, 41, 4, 12);
+
+      // Two glowing eyes
+      ctx.shadowColor = eyeHex;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = eyeHex;
+      ctx.beginPath();
+      ctx.arc(39, 47, 4.2, 0, Math.PI * 2);
+      ctx.arc(57, 47, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      return new THREE.CanvasTexture(c);
     }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
 
-    const bCanvas = document.createElement('canvas');
-    bCanvas.width = 64; bCanvas.height = 64;
-    const bCtx = bCanvas.getContext('2d')!;
-    const bg = bCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    bg.addColorStop(0, 'rgba(255,255,255,1)');
-    bg.addColorStop(0.45, 'rgba(255,255,255,0.45)');
-    bg.addColorStop(1, 'rgba(255,255,255,0)');
-    bCtx.fillStyle = bg;
-    bCtx.fillRect(0, 0, 64, 64);
+    const botTextures = [
+      makeMiniBotTexture('rgba(16, 185, 129, 0.32)', '#34d399'),
+      makeMiniBotTexture('rgba(251, 191, 36, 0.28)', '#fbbf24'),
+      makeMiniBotTexture('rgba(226, 232, 240, 0.24)', '#f8fafc'),
+    ];
 
-    const particles = new THREE.Points(
-      pGeo,
-      new THREE.PointsMaterial({
-        size: 0.14,
-        map: new THREE.CanvasTexture(bCanvas),
-        vertexColors: true,
+    const botCount = 46;
+    const botItems: {
+      sprite: any;
+      mat: any;
+      speed: number;
+      drift: number;
+      amp: number;
+      baseScale: number;
+      tiltAmp: number;
+    }[] = [];
+
+    for (let i = 0; i < botCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: botTextures[i % botTextures.length],
         transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.55 + (i % 4) * 0.11,
         depthWrite: false,
-      })
-    );
-    scene.add(particles);
+      });
+      const sprite = new THREE.Sprite(mat);
+      const baseScale = 0.2 + (i % 5) * 0.045;
+      sprite.scale.set(baseScale, baseScale, 1);
+      sprite.position.set(
+        (Math.random() - 0.5) * 9.8,
+        (Math.random() - 0.5) * 5.8,
+        -0.8 - Math.random() * 3.0
+      );
+      scene.add(sprite);
+      botItems.push({
+        sprite,
+        mat,
+        speed: 0.004 + Math.random() * 0.0065,
+        drift: Math.random() * Math.PI * 2,
+        amp: 0.002 + Math.random() * 0.0035,
+        baseScale,
+        tiltAmp: 0.08 + Math.random() * 0.12,
+      });
+    }
 
     let mouseX = 0, mouseY = 0;
+    let smoothScrollY = window.scrollY || 0;
     const onMove = (e: PointerEvent) => {
       mouseX = (e.clientX / window.innerWidth - 0.5) * 0.45;
       mouseY = (e.clientY / window.innerHeight - 0.5) * 0.25;
@@ -195,23 +257,45 @@ export function HandshakeCanvas() {
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const t = performance.now() * 0.0014;
+      const targetScroll = window.scrollY || 0;
+      smoothScrollY += (targetScroll - smoothScrollY) * 0.14;
+
+      // Active handshake zone: as user scrolls down a bit (20px..680px) before reaching workflow
+      const enter = Math.min(1, Math.max(0, (smoothScrollY - 15) / 90));
+      const exit = 1 - Math.min(1, Math.max(0, (smoothScrollY - 520) / 260));
+      const shakePower = enter * exit;
+      const shakeWave = Math.sin(smoothScrollY * 0.042);
+
+      const idleY = Math.sin(t * 1.4) * 0.08;
+      const idleRot = Math.sin(t * 1.4) * 0.035;
+      const pumpY = shakeWave * 0.26 * shakePower;
+      const pumpFlex = shakeWave * 0.11 * shakePower;
+
+      // Both hands pump up & down together evenly (symmetrical wrist flex, no seesaw)
+      leftHandGroup.position.y = pumpY;
+      rightHandGroup.position.y = pumpY;
+      leftHandGroup.rotation.z = pumpFlex;
+      rightHandGroup.rotation.z = -pumpFlex;
+
       shakeGroup.position.x = -0.35;
-      shakeGroup.position.y = -0.15 + Math.sin(t * 1.4) * 0.08;
-      shakeGroup.rotation.z = Math.sin(t * 1.4) * 0.035;
+      shakeGroup.position.y = -0.15 + idleY;
+      shakeGroup.rotation.z = idleRot;
       shakeGroup.rotation.y = mouseX * 0.4;
       shakeGroup.rotation.x = mouseY * 0.25;
 
-      const gScale = 5.0 + Math.sin(t * 0.9) * 0.35;
+      const gScale = 5.0 + Math.sin(t * 0.9) * 0.35 + shakePower * 1.15;
       glowSprite.scale.set(gScale, gScale, 1);
 
-      const posAttr = pGeo.attributes.position;
-      for (let i = 0; i < pCount; i++) {
-        let py = posAttr.getY(i) + pMeta[i].speed;
-        const px = posAttr.getX(i) + Math.sin(t + pMeta[i].drift) * pMeta[i].amp;
-        if (py > 2.8) py = -2.8;
-        posAttr.setXY(i, px, py);
+      // Animate tiny glowing mini-bots rising and swaying like bokeh fireflies
+      for (let i = 0; i < botItems.length; i++) {
+        const b = botItems[i];
+        let py = b.sprite.position.y + b.speed;
+        const px = b.sprite.position.x + Math.sin(t * 1.1 + b.drift) * b.amp;
+        if (py > 3.0) py = -3.0;
+        b.sprite.position.set(px, py, b.sprite.position.z);
+        b.mat.rotation = Math.sin(t * 1.6 + b.drift) * b.tiltAmp;
       }
-      posAttr.needsUpdate = true;
+
       renderer.render(scene, camera);
     };
     animate();

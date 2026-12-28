@@ -11,6 +11,7 @@ declare global {
 interface WalkthroughScene3DProps {
   activeStep: number;
   pacedProgress?: number;
+  pacedRef?: React.MutableRefObject<number>;
   visible: boolean;
   reducedMotion: boolean;
 }
@@ -18,18 +19,19 @@ interface WalkthroughScene3DProps {
 /**
  * Lightweight, lazy Three.js backdrop behind the sticky walkthrough stage.
  * - Renders only when `visible` is true (paused offscreen).
- * - Scrubs camera & geometry continuously with `pacedProgress` (Ravel-style).
+ * - Scrubs camera & geometry continuously with `pacedRef` / `pacedProgress` (zero re-render jank).
  * - Cleans up all geometries, materials, and WebGL renderer on unmount.
  */
 export function WalkthroughScene3D({
   activeStep,
   pacedProgress = activeStep,
+  pacedRef: externalPacedRef,
   visible,
   reducedMotion,
 }: WalkthroughScene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stepRef = useRef(activeStep);
-  const pacedRef = useRef(pacedProgress);
+  const internalPacedRef = useRef(pacedProgress);
   const visibleRef = useRef(visible);
   const reducedRef = useRef(reducedMotion);
   const [webglReady, setWebglReady] = useState(true);
@@ -39,7 +41,7 @@ export function WalkthroughScene3D({
   }, [activeStep]);
 
   useEffect(() => {
-    pacedRef.current = pacedProgress;
+    internalPacedRef.current = pacedProgress;
   }, [pacedProgress]);
 
   useEffect(() => {
@@ -204,7 +206,8 @@ export function WalkthroughScene3D({
       lastTime = now;
       const t = now * 0.001;
       const s = stepRef.current;
-      const p = Math.max(0, Math.min(4.85, pacedRef.current));
+      const rawPaced = externalPacedRef ? externalPacedRef.current : internalPacedRef.current;
+      const p = Math.max(0, Math.min(4.85, rawPaced));
       const i0 = Math.min(4, Math.floor(p));
       const i1 = Math.min(4, i0 + 1);
       const frac = p - i0;

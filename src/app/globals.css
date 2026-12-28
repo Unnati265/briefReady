@@ -97,34 +97,79 @@ button {
 }
 
 .intro-left {
-  max-width: 480px;
+  max-width: 560px;
   align-self: flex-start;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 .intro-kicker {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.16em;
-  color: var(--green);
+  color: #34d399;
   text-transform: uppercase;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.intro-kicker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
 }
 
 .intro-h1 {
-  font-size: clamp(34px, 4.4vw, 56px);
-  font-weight: 200;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  margin-bottom: 14px;
+  font-family: 'Sora', sans-serif;
+  font-size: clamp(40px, 5vw, 68px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  color: #f7f4ec;
+  margin-bottom: 18px;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.intro-h1-accent {
+  background: linear-gradient(95deg, #6ee7b7 0%, #10b981 45%, #f5e6c4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .intro-sub {
-  font-size: 14px;
-  color: var(--muted);
-  max-width: 42ch;
+  font-size: clamp(15px, 1.2vw, 17.5px);
+  color: #cbd5cf;
+  max-width: 46ch;
   line-height: 1.6;
+  font-weight: 400;
+}
+
+.intro-proof-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.intro-proof-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  color: #d7cdb7;
+  padding: 5px 10px;
+  border: 1px solid rgba(215, 205, 183, 0.22);
+  background: rgba(16, 24, 20, 0.65);
+  backdrop-filter: blur(6px);
 }
 
 .intro-options {
@@ -138,26 +183,50 @@ button {
 
 .intro-opt {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   display: block;
   text-align: left;
-  padding: 26px 26px;
-  border: 1.5px solid #34d399;
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.24) 0%, rgba(7, 48, 37, 0.9) 55%, rgba(4, 18, 14, 0.97) 100%);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 26px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(167, 243, 208, 0.3);
-  backdrop-filter: blur(12px);
+  padding: 36px 28px 26px;
+  border: 1px solid rgba(176, 159, 126, 0.65);
+  border-radius: 3px 3px 16px 3px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 23px,
+      rgba(16, 185, 129, 0.06) 24px
+    ),
+    linear-gradient(155deg, #fcf9f2 0%, #f3ead7 58%, #e8dcc3 100%);
+  color: #141a16;
+  box-shadow:
+    0 22px 44px rgba(0, 0, 0, 0.55),
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transform-origin: 50% 12px;
   transform-style: preserve-3d;
-  transform: perspective(650px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: border-color .2s ease, transform .14s ease, box-shadow .22s ease;
+  transform: perspective(750px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(var(--rz, -1.1deg));
+  animation: introPinBreeze 5.5s ease-in-out infinite;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  cursor: pointer;
+}
+
+@keyframes introPinBreeze {
+  0%, 100% {
+    transform: perspective(750px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(calc(var(--rz, 0deg) - 1.1deg));
+  }
+  50% {
+    transform: perspective(750px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(calc(var(--rz, 0deg) + 1.1deg));
+  }
 }
 
 .intro-opt::before {
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(52, 211, 153, 0.32), transparent 70%);
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(16, 185, 129, 0.16), transparent 70%);
   transition: opacity .2s ease;
 }
 
@@ -166,33 +235,118 @@ button {
 }
 
 .intro-opt::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -120%;
-  width: 55%;
-  height: 100%;
-  background: linear-gradient(110deg, transparent, rgba(167, 243, 208, 0.26), transparent);
-  transition: left .55s ease;
-  pointer-events: none;
-}
-
-.intro-opt:hover::after {
-  left: 140%;
+  display: none;
 }
 
 .intro-opt:hover {
-  border-color: #6ee7b7;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72), 0 0 40px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(167, 243, 208, 0.5);
-  transform: perspective(650px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px);
+  animation-play-state: paused;
+  box-shadow:
+    0 28px 56px rgba(0, 0, 0, 0.65),
+    0 0 30px rgba(16, 185, 129, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transform: perspective(750px) rotateX(var(--rx, 2deg)) rotateY(var(--ry, 0deg)) rotateZ(var(--rz, 0deg)) translateY(-3px);
 }
 
-.intro-opt:active {
-  transform: perspective(650px) scale(0.985);
+.intro-opt:active,
+.intro-opt.is-fluttering {
+  animation: introPinFlutter 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes introPinFlutter {
+  0% { transform: perspective(750px) rotateZ(0deg) scale(0.985); }
+  30% { transform: perspective(750px) rotateZ(-4.5deg) rotateX(6deg); }
+  65% { transform: perspective(750px) rotateZ(3deg) rotateX(-3deg); }
+  100% { transform: perspective(750px) rotateZ(0deg); }
+}
+
+/* 3D Push-Pin */
+.intro-pin {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 28px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.intro-pin-shadow {
+  position: absolute;
+  top: 15px;
+  left: 11px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 26, 22, 0.42) 0%, transparent 72%);
+  transform: skewX(-18deg);
+}
+
+.intro-pin-needle {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  width: 2.5px;
+  height: 11px;
+  background: linear-gradient(90deg, #6b7280, #e5e7eb, #4b5563);
+  border-radius: 0 0 2px 2px;
+}
+
+.intro-pin-head {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ff6b6b 0%, #c8101a 52%, #7f070e 100%);
+  box-shadow:
+    0 4px 8px rgba(0, 0, 0, 0.45),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.35),
+    inset 0 2px 3px rgba(255, 255, 255, 0.55);
+}
+
+/* Dog-eared bottom-right paper fold */
+.intro-paper-fold {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, #d7cab0 0%, #efe5cf 50%, transparent 51%);
+  border-top-left-radius: 6px;
+  box-shadow: -2px -2px 6px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  transition: width 0.25s ease, height 0.25s ease;
+}
+
+.intro-opt:hover .intro-paper-fold {
+  width: 30px;
+  height: 30px;
+}
+
+.intro-paper-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.intro-paper-stamp {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1.5px solid #059669;
+  padding: 2px 8px;
+  transform: rotate(-2deg);
 }
 
 .intro-opt-arrow {
   display: inline-block;
+  color: #c8101a;
   transition: transform 0.2s ease;
 }
 
@@ -201,24 +355,27 @@ button {
 }
 
 .intro-opt-num {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  color: var(--green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #065f46;
   margin-bottom: 8px;
 }
 
 .intro-opt-title {
-  font-size: 16px;
-  font-weight: 400;
-  margin-bottom: 6px;
+  font-family: 'Sora', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #111814;
+  margin-bottom: 8px;
 }
 
 .intro-opt-desc {
-  font-size: 12px;
-  color: #b7d2c8;
-  line-height: 1.5;
+  font-size: 12.5px;
+  color: #3f4a43;
+  line-height: 1.52;
 }
 
 .intro-foot {

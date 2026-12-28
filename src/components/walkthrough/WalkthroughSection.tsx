@@ -77,7 +77,7 @@ function createMonotoneCurve(points: ReadonlyArray<readonly [number, number]>) {
   };
 }
 
-// Flat plateaus where each step's copy & 3D scene dwell, with crisp transitions between
+// Flat plateaus where each step's copy & 3D scene dwell, with smooth transitions between
 const PACE_CURVE = createMonotoneCurve([
   [0.0, 0.25],
   [0.12, 0.45],
@@ -132,6 +132,32 @@ const RAVEL_BEATS = [
   },
 ] as const;
 
+const STAGE_X_CURVE = createMonotoneCurve([
+  [0.0, 12],
+  [0.5, 12],
+  [1.3, -14],
+  [1.6, -14],
+  [2.3, 13],
+  [2.6, 13],
+  [3.3, -13],
+  [3.6, -13],
+  [4.35, 0],
+  [4.85, 0],
+]);
+
+const STAGE_Y_CURVE = createMonotoneCurve([
+  [0.0, 10],
+  [0.5, 10],
+  [1.3, 6],
+  [1.6, 6],
+  [2.3, 9],
+  [2.6, 9],
+  [3.3, -2],
+  [3.6, -2],
+  [4.35, 5],
+  [4.85, 5],
+]);
+
 function computeOverlayLine(
   paced: number,
   stepIdx: number,
@@ -140,7 +166,7 @@ function computeOverlayLine(
 ): { y: number; visible: boolean; a: number; b: number } {
   const [inFrom, inTo, outFrom, outTo] = STEP_TIMINGS[stepIdx] ?? STEP_TIMINGS[1];
   const local = paced - stepIdx;
-  const visible = local >= inFrom - 0.05 && local <= outTo + 0.05;
+  const visible = local >= inFrom - 0.06 && local <= outTo + 0.06;
   if (!enabled) {
     return { y: 0, visible: Math.floor(paced) === stepIdx, a: 1, b: 0 };
   }
@@ -154,24 +180,31 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
   const sectionRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+  const railBallRef = useRef<SVGSVGElement | null>(null);
+  const stageWrapRef = useRef<HTMLDivElement | null>(null);
+  const stageInnerRef = useRef<HTMLDivElement | null>(null);
   const finaleRef = useRef<HTMLDivElement | null>(null);
   const yarnPathRef = useRef<SVGPathElement | null>(null);
 
+  // Direct DOM refs for 60fps zero-re-render scroll animation
+  const overlayWrapRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const overlayLineRefs = useRef<(HTMLSpanElement | null)[][]>([[], [], [], [], []]);
+  const s4BtnRef = useRef<HTMLButtonElement | null>(null);
+  const sceneLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   const [activeStep, setActiveStep] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [pacedProgress, setPacedProgress] = useState(0.25);
   const [isDesktop, setIsDesktop] = useState(true);
-  const [railHeight, setRailHeight] = useState(180);
   const [yarnPathD, setYarnPathD] = useState('');
-  const [yarnLength, setYarnLength] = useState(0);
-  const [yarnDraw, setYarnDraw] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const goalRef = useRef(0);
   const smoothRef = useRef(0);
+  const pacedRef = useRef(0.25);
+  const railHeightRef = useRef(180);
+  const yarnLenRef = useRef(1);
+  const tiltRef = useRef({ x: 0, y: 0 });
 
   // Respect prefers-reduced-motion
   useEffect(() => {
@@ -194,23 +227,118 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
       (entries) => {
         setIsVisible(entries.some((e) => e.isIntersecting));
       },
-      { rootMargin: '200px 0px' }
+      { rootMargin: '250px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // Continuous Ravel-style rAF loop with exponential smoothing s += (goal - s) * (1 - e^(-dt / 0.1))
+  useEffect(() => {
+    if (yarnPathRef.current && yarnPathD) {
+      yarnLenRef.current = Math.max(1, yarnPathRef.current.getTotalLength());
+    }
+  }, [yarnPathD]);
+
+  // Pure rAF DOM-update loop (zero React re-renders during scroll for silky 60-120fps)
   useEffect(() => {
     let raf = 0;
     let lastTime = performance.now();
+
+    const applyFrameToDOM = (s: number, paced: number, desktop: boolean) => {
+      const scrubEnabled = desktop && !reducedMotion;
+
+      // 1. Update 5 Ravel overlays & masked lines directly
+      for (let idx = 0; idx < 5; idx++) {
+        const wrap = overlayWrapRefs.current[idx];
+        const lines = overlayLineRefs.current[idx] ?? [];
+        const line0 = computeOverlayLine(paced, idx, 0, scrubEnabled);
+
+        if (wrap) {
+          wrap.style.visibility = line0.visible ? 'visible' : 'hidden';
+          wrap.style.opacity = line0.visible ? '1' : '0';
+        }
+
+        for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+          const el = lines[lIdx];
+          if (!el) continue;
+          const st = computeOverlayLine(paced, idx, lIdx, scrubEnabled);
+          el.style.transform = scrubEnabled ? `translate3d(0, ${st.y.toFixed(2)}%, 0)` : 'none';
+        }
+
+        if (idx === 4 && s4BtnRef.current) {
+          const alpha = scrubEnabled ? line0.a * (1 - line0.b) : 1;
+          s4BtnRef.current.style.opacity = alpha.toFixed(3);
+          s4BtnRef.current.style.pointerEvents = alpha > 0.25 ? 'auto' : 'none';
+        }
+      }
+
+      // 2. Cross-scrub all 5 scene layers smoothly in and out (no abrupt pop!)
+      if (desktop) {
+        for (let i = 0; i < 5; i++) {
+          const layer = sceneLayerRefs.current[i];
+          if (!layer) continue;
+
+          if (reducedMotion) {
+            const active = clamp(Math.floor(paced), 0, 4) === i;
+            layer.style.opacity = active ? '1' : '0';
+            layer.style.transform = 'none';
+            layer.style.pointerEvents = active ? 'auto' : 'none';
+            layer.style.visibility = active ? 'visible' : 'hidden';
+            continue;
+          }
+
+          const enter = i === 0 ? 1 : easeOutCubic(seg(paced, i - 0.32, i + 0.22));
+          const exit = i === 4 ? 0 : easeOutCubic(seg(paced, i + 0.68, i + 1.18));
+          const op = clamp(enter * (1 - exit), 0, 1);
+          const dy = (1 - enter) * 24 - exit * 24;
+          const sc = 0.96 + 0.04 * enter - 0.03 * exit;
+
+          layer.style.opacity = op.toFixed(3);
+          layer.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0) scale(${sc.toFixed(4)})`;
+          layer.style.pointerEvents = op > 0.45 ? 'auto' : 'none';
+          layer.style.visibility = op > 0.01 ? 'visible' : 'hidden';
+        }
+      }
+
+      // 2b. Smoothly glide stage wrap across the viewport with paced scroll (no stepped jump)
+      if (stageWrapRef.current) {
+        if (scrubEnabled) {
+          const sx = STAGE_X_CURVE(paced);
+          const sy = STAGE_Y_CURVE(paced);
+          stageWrapRef.current.style.transform = `translate3d(${sx.toFixed(2)}vw, ${sy.toFixed(2)}vh, 0)`;
+        } else {
+          stageWrapRef.current.style.transform = 'none';
+        }
+      }
+
+      // 3. Stage tilt
+      if (stageInnerRef.current) {
+        if (reducedMotion) {
+          stageInnerRef.current.style.transform = 'none';
+        } else {
+          stageInnerRef.current.style.transform = `rotateY(${tiltRef.current.x.toFixed(2)}deg) rotateX(${tiltRef.current.y.toFixed(2)}deg)`;
+        }
+      }
+
+      // 4. Right-edge rolling yarn ball rail
+      if (railRef.current && railBallRef.current) {
+        const railFade = scrubEnabled ? 1 - seg(s, 0.94, 1.0) : 1;
+        railRef.current.style.opacity = railFade.toFixed(3);
+        const ballY = clamp(s, 0, 1) * railHeightRef.current;
+        const ballRot = clamp(s, 0, 1) * 900;
+        railBallRef.current.style.transform = reducedMotion
+          ? `translate3d(0, ${ballY.toFixed(1)}px, 0)`
+          : `translate3d(0, ${ballY.toFixed(1)}px, 0) rotate(${ballRot.toFixed(1)}deg)`;
+      }
+    };
 
     const measure = () => {
       const desktop = window.innerWidth > 960;
       setIsDesktop(desktop);
       if (railRef.current) {
-        setRailHeight(Math.max(40, railRef.current.clientHeight - 22));
+        railHeightRef.current = Math.max(40, railRef.current.clientHeight - 22);
       }
+
       // Build Ravel-style self-drawing SVG thread path across the finale section
       const fin = finaleRef.current;
       if (fin) {
@@ -231,27 +359,31 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
         ].join(' ');
         setYarnPathD(d);
       }
+
       const track = trackRef.current;
-      if (!track || !desktop) return;
-      const rect = track.getBoundingClientRect();
-      const scrollable = Math.max(1, rect.height - window.innerHeight);
-      goalRef.current = clamp(-rect.top / scrollable, 0, 1);
+      if (track && desktop) {
+        const rect = track.getBoundingClientRect();
+        const scrollable = Math.max(1, rect.height - window.innerHeight);
+        goalRef.current = clamp(-rect.top / scrollable, 0, 1);
+      }
     };
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      // Update finale thread draw progress ahead of reader
+      // Update finale thread draw progress ahead of reader (direct SVG DOM update)
       const fin = finaleRef.current;
-      if (fin) {
+      if (fin && yarnPathRef.current) {
         const finRect = fin.getBoundingClientRect();
         const finTop = finRect.top + window.scrollY;
         const finH = Math.max(1, finRect.height);
         const draw = reducedMotion
           ? 1
           : clamp((window.scrollY + window.innerHeight * 0.72 - finTop) / finH, 0, 1);
-        setYarnDraw(draw);
+        const len = yarnLenRef.current;
+        yarnPathRef.current.style.strokeDasharray = `${len}`;
+        yarnPathRef.current.style.strokeDashoffset = `${len * (1 - draw)}`;
       }
 
       const track = trackRef.current;
@@ -267,23 +399,19 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
         if (reducedMotion) {
           s = goal;
         } else {
-          const factor = 1 - Math.exp(-dt / 0.1);
+          const factor = 1 - Math.exp(-dt / 0.13);
           s += (goal - s) * factor;
-          if (Math.abs(goal - s) < 0.0003) s = goal;
+          if (Math.abs(goal - s) < 0.0002) s = goal;
         }
 
-        if (Math.abs(s - smoothRef.current) > 0.0001 || reducedMotion) {
-          smoothRef.current = s;
-          const paced = PACE_CURVE(s);
-          setProgress(s);
-          setPacedProgress(paced);
-          const idx = clamp(
-            Math.floor(paced),
-            0,
-            WALKTHROUGH_STEPS.length - 1
-          );
-          setActiveStep((prev) => (prev === idx ? prev : idx));
-        }
+        smoothRef.current = s;
+        const paced = PACE_CURVE(s);
+        pacedRef.current = paced;
+
+        applyFrameToDOM(s, paced, true);
+
+        const idx = clamp(Math.floor(paced), 0, WALKTHROUGH_STEPS.length - 1);
+        setActiveStep((prev) => (prev === idx ? prev : idx));
       }
 
       raf = window.requestAnimationFrame(tick);
@@ -291,12 +419,9 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
 
     measure();
     smoothRef.current = goalRef.current;
-    const initialPaced = PACE_CURVE(smoothRef.current);
-    setProgress(smoothRef.current);
-    setPacedProgress(initialPaced);
-    setActiveStep(
-      clamp(Math.floor(initialPaced), 0, WALKTHROUGH_STEPS.length - 1)
-    );
+    pacedRef.current = PACE_CURVE(smoothRef.current);
+    applyFrameToDOM(smoothRef.current, pacedRef.current, window.innerWidth > 960);
+    setActiveStep(clamp(Math.floor(pacedRef.current), 0, WALKTHROUGH_STEPS.length - 1));
 
     raf = window.requestAnimationFrame(tick);
     window.addEventListener('resize', measure, { passive: true });
@@ -311,9 +436,6 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
     setActiveStep(clamped);
     const targetProgress = STEP_PLATEAU_SCROLL[clamped] ?? 0.05;
     goalRef.current = targetProgress;
-    smoothRef.current = targetProgress;
-    setProgress(targetProgress);
-    setPacedProgress(PACE_CURVE(targetProgress));
     setReplayKey((k) => k + 1);
 
     const track = trackRef.current;
@@ -332,43 +454,16 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
       const rect = e.currentTarget.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width - 0.5;
       const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      setTilt({ x: nx * 5, y: -ny * 4 });
+      tiltRef.current = { x: nx * 5, y: -ny * 4 };
     },
     [reducedMotion]
   );
 
   const handleStageLeave = useCallback(() => {
-    setTilt({ x: 0, y: 0 });
+    tiltRef.current = { x: 0, y: 0 };
   }, []);
 
-  useEffect(() => {
-    if (yarnPathRef.current && yarnPathD) {
-      setYarnLength(yarnPathRef.current.getTotalLength());
-    }
-  }, [yarnPathD]);
-
   const step = WALKTHROUGH_STEPS[activeStep] ?? WALKTHROUGH_STEPS[0];
-  const scrubMotionEnabled = !reducedMotion && isDesktop;
-
-  // Stage glides horizontally opposite each Ravel text beat & scales smoothly during transitions
-  const localPaced = pacedProgress - activeStep;
-  const stageIn = scrubMotionEnabled
-    ? easeOutCubic(seg(localPaced, activeStep === 0 ? -0.35 : 0.0, activeStep === 0 ? 0.06 : 0.22))
-    : 1;
-  const stageOut = scrubMotionEnabled
-    ? seg(localPaced, activeStep === WALKTHROUGH_STEPS.length - 1 ? 1.8 : 0.76, activeStep === WALKTHROUGH_STEPS.length - 1 ? 2.0 : 1.0)
-    : 0;
-  const stageScale = scrubMotionEnabled ? 0.92 + 0.08 * stageIn - 0.06 * stageOut : 1;
-  const stageShiftY = scrubMotionEnabled ? (1 - stageIn) * 34 - stageOut * 28 : 0;
-  const stageOpacity = scrubMotionEnabled ? clamp(stageIn * (1 - stageOut * 0.55), 0.12, 1) : 1;
-  const railBallY = clamp(progress, 0, 1) * railHeight;
-  const railBallRot = clamp(progress, 0, 1) * 900;
-  const railFadeOut = scrubMotionEnabled ? 1 - seg(progress, 0.94, 1.0) : 1;
-
-  // Finale s4 beat timing
-  const s4Line1 = computeOverlayLine(pacedProgress, 4, 0, scrubMotionEnabled);
-  const s4Sub = computeOverlayLine(pacedProgress, 4, 1, scrubMotionEnabled);
-  const s4BtnAlpha = scrubMotionEnabled ? s4Line1.a * (1 - s4Line1.b) : 1;
 
   return (
     <section
@@ -395,130 +490,115 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
             {isVisible && (
               <WalkthroughScene3D
                 activeStep={activeStep}
-                pacedProgress={pacedProgress}
+                pacedRef={pacedRef}
                 visible={isVisible}
                 reducedMotion={reducedMotion}
               />
             )}
           </div>
 
-          {/* 5 Ravel-style floating editorial overlays (s0..s4) */}
-          {RAVEL_BEATS.map((beat, idx) => {
-            const line0 = computeOverlayLine(pacedProgress, idx, 0, scrubMotionEnabled);
-            const subLine = computeOverlayLine(
-              pacedProgress,
-              idx,
-              beat.lines.length,
-              scrubMotionEnabled
-            );
-            if (!line0.visible) return null;
-            return (
-              <div
-                key={beat.id}
-                className={`bw-say ${beat.posClass}`}
-                aria-hidden={activeStep !== idx}
-              >
-                <h3 className={`bw-say-head ${beat.accentClass}`}>
-                  {beat.lines.map((txt, lIdx) => {
-                    const st = computeOverlayLine(
-                      pacedProgress,
-                      idx,
-                      lIdx,
-                      scrubMotionEnabled
-                    );
-                    return (
-                      <span className="bw-ln" key={txt}>
-                        <span
-                          className="bw-ln-inner"
-                          style={
-                            scrubMotionEnabled
-                              ? { transform: `translateY(${st.y.toFixed(2)}%)` }
-                              : undefined
-                          }
-                        >
-                          {txt}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </h3>
-                <p className="bw-say-sub">
-                  <span className="bw-ln">
+          {/* 4 Ravel-style floating editorial overlays (s0..s3) */}
+          {RAVEL_BEATS.map((beat, idx) => (
+            <div
+              key={beat.id}
+              ref={(el) => {
+                overlayWrapRefs.current[idx] = el;
+              }}
+              className={`bw-say ${beat.posClass}`}
+              aria-hidden={activeStep !== idx}
+            >
+              <h3 className={`bw-say-head ${beat.accentClass}`}>
+                {beat.lines.map((txt, lIdx) => (
+                  <span className="bw-ln" key={txt}>
                     <span
                       className="bw-ln-inner"
-                      style={
-                        scrubMotionEnabled
-                          ? { transform: `translateY(${subLine.y.toFixed(2)}%)` }
-                          : undefined
-                      }
+                      ref={(el) => {
+                        if (!overlayLineRefs.current[idx]) overlayLineRefs.current[idx] = [];
+                        overlayLineRefs.current[idx][lIdx] = el;
+                      }}
                     >
-                      {beat.sub}
+                      {txt}
                     </span>
                   </span>
-                </p>
-              </div>
-            );
-          })}
-
-          {/* Beat 4 (s4): Ravel iconic split headline ("One" left ... "brief." right) + bottom CTA */}
-          {s4Line1.visible && (
-            <div className="bw-say is-s4" aria-hidden={activeStep !== 4}>
-              <h3 className="bw-say-s4-top">
-                <span className="bw-ln">
-                  <span
-                    className="bw-ln-inner"
-                    style={
-                      scrubMotionEnabled
-                        ? { transform: `translateY(${s4Line1.y.toFixed(2)}%)` }
-                        : undefined
-                    }
-                  >
-                    One
-                  </span>
-                </span>
-                <span className="bw-ln">
-                  <span
-                    className="bw-ln-inner is-red"
-                    style={
-                      scrubMotionEnabled
-                        ? { transform: `translateY(${s4Line1.y.toFixed(2)}%)` }
-                        : undefined
-                    }
-                  >
-                    brief.
-                  </span>
-                </span>
+                ))}
               </h3>
-              <p className="bw-say-s4-sub">
+              <p className="bw-say-sub">
                 <span className="bw-ln">
                   <span
                     className="bw-ln-inner"
-                    style={
-                      scrubMotionEnabled
-                        ? { transform: `translateY(${s4Sub.y.toFixed(2)}%)` }
-                        : undefined
-                    }
+                    ref={(el) => {
+                      if (!overlayLineRefs.current[idx]) overlayLineRefs.current[idx] = [];
+                      overlayLineRefs.current[idx][beat.lines.length] = el;
+                    }}
                   >
-                    05 / PROTECT — The whole project, locked against scope creep.
+                    {beat.sub}
                   </span>
                 </span>
               </p>
-              <button
-                type="button"
-                className="bw-say-s4-btn"
-                onClick={onStart}
-                disabled={loading}
-                style={scrubMotionEnabled ? { opacity: s4BtnAlpha } : undefined}
-              >
-                {loading ? 'Opening...' : WALKTHROUGH_FINALE.ctaLabel}
-              </button>
             </div>
-          )}
+          ))}
+
+          {/* Beat 4 (s4): Ravel iconic split headline ("One" left ... "brief." right) + bottom CTA */}
+          <div
+            ref={(el) => {
+              overlayWrapRefs.current[4] = el;
+            }}
+            className="bw-say is-s4"
+            aria-hidden={activeStep !== 4}
+          >
+            <h3 className="bw-say-s4-top">
+              <span className="bw-ln">
+                <span
+                  className="bw-ln-inner"
+                  ref={(el) => {
+                    if (!overlayLineRefs.current[4]) overlayLineRefs.current[4] = [];
+                    overlayLineRefs.current[4][0] = el;
+                  }}
+                >
+                  One
+                </span>
+              </span>
+              <span className="bw-ln">
+                <span
+                  className="bw-ln-inner is-red"
+                  ref={(el) => {
+                    if (!overlayLineRefs.current[4]) overlayLineRefs.current[4] = [];
+                    overlayLineRefs.current[4][1] = el;
+                  }}
+                >
+                  brief.
+                </span>
+              </span>
+            </h3>
+            <p className="bw-say-s4-sub">
+              <span className="bw-ln">
+                <span
+                  className="bw-ln-inner"
+                  ref={(el) => {
+                    if (!overlayLineRefs.current[4]) overlayLineRefs.current[4] = [];
+                    overlayLineRefs.current[4][2] = el;
+                  }}
+                >
+                  05 / PROTECT — The whole project, locked against scope creep.
+                </span>
+              </span>
+            </p>
+            <button
+              ref={s4BtnRef}
+              type="button"
+              className="bw-say-s4-btn"
+              onClick={onStart}
+              disabled={loading}
+            >
+              {loading ? 'Opening...' : WALKTHROUGH_FINALE.ctaLabel}
+            </button>
+          </div>
 
           {/* Scrubbed interactive 3D stage card */}
           <div className="bw-layout">
             <div
-              className={`bw-stage-wrap is-beat-${activeStep}`}
+              ref={stageWrapRef}
+              className="bw-stage-wrap"
               onPointerMove={handleStageMove}
               onPointerLeave={handleStageLeave}
             >
@@ -527,31 +607,68 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
                 <span className="bw-stage-hud-pill">DEMO DATA · FICTIONAL</span>
               </div>
 
-              <div
-                className="bw-stage-inner"
-                style={
-                  reducedMotion
-                    ? undefined
-                    : {
-                        transform: `translateY(${stageShiftY.toFixed(1)}px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg) scale(${stageScale.toFixed(4)})`,
-                        opacity: stageOpacity,
-                      }
-                }
-              >
-                {activeStep === 0 && (
-                  <Scene01Input reducedMotion={reducedMotion} replayKey={replayKey} />
-                )}
-                {activeStep === 1 && (
-                  <Scene02Analyze reducedMotion={reducedMotion} replayKey={replayKey} />
-                )}
-                {activeStep === 2 && (
-                  <Scene03Clarify reducedMotion={reducedMotion} replayKey={replayKey} />
-                )}
-                {activeStep === 3 && (
-                  <Scene04Structure reducedMotion={reducedMotion} replayKey={replayKey} />
-                )}
-                {activeStep === 4 && (
-                  <Scene05Protect reducedMotion={reducedMotion} replayKey={replayKey} />
+              <div className="bw-stage-inner" ref={stageInnerRef}>
+                {isDesktop ? (
+                  <>
+                    <div
+                      className="bw-scene-layer"
+                      ref={(el) => {
+                        sceneLayerRefs.current[0] = el;
+                      }}
+                    >
+                      <Scene01Input reducedMotion={reducedMotion} replayKey={replayKey} />
+                    </div>
+                    <div
+                      className="bw-scene-layer"
+                      ref={(el) => {
+                        sceneLayerRefs.current[1] = el;
+                      }}
+                    >
+                      <Scene02Analyze reducedMotion={reducedMotion} replayKey={replayKey} />
+                    </div>
+                    <div
+                      className="bw-scene-layer"
+                      ref={(el) => {
+                        sceneLayerRefs.current[2] = el;
+                      }}
+                    >
+                      <Scene03Clarify reducedMotion={reducedMotion} replayKey={replayKey} />
+                    </div>
+                    <div
+                      className="bw-scene-layer"
+                      ref={(el) => {
+                        sceneLayerRefs.current[3] = el;
+                      }}
+                    >
+                      <Scene04Structure reducedMotion={reducedMotion} replayKey={replayKey} />
+                    </div>
+                    <div
+                      className="bw-scene-layer"
+                      ref={(el) => {
+                        sceneLayerRefs.current[4] = el;
+                      }}
+                    >
+                      <Scene05Protect reducedMotion={reducedMotion} replayKey={replayKey} />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {activeStep === 0 && (
+                      <Scene01Input reducedMotion={reducedMotion} replayKey={replayKey} />
+                    )}
+                    {activeStep === 1 && (
+                      <Scene02Analyze reducedMotion={reducedMotion} replayKey={replayKey} />
+                    )}
+                    {activeStep === 2 && (
+                      <Scene03Clarify reducedMotion={reducedMotion} replayKey={replayKey} />
+                    )}
+                    {activeStep === 3 && (
+                      <Scene04Structure reducedMotion={reducedMotion} replayKey={replayKey} />
+                    )}
+                    {activeStep === 4 && (
+                      <Scene05Protect reducedMotion={reducedMotion} replayKey={replayKey} />
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -590,25 +707,14 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
           </div>
 
           {/* RIGHT-EDGE RAVEL-STYLE ROLLING PROGRESS RAIL */}
-          <div
-            className="bw-ravel-rail"
-            ref={railRef}
-            aria-hidden="true"
-            style={{ opacity: railFadeOut }}
-          >
+          <div className="bw-ravel-rail" ref={railRef} aria-hidden="true">
             <div className="bw-ravel-line" />
             <svg
+              ref={railBallRef}
               className="bw-ravel-ball"
               width="22"
               height="22"
               viewBox="0 0 22 22"
-              style={
-                reducedMotion
-                  ? { transform: `translateY(${railBallY.toFixed(1)}px)` }
-                  : {
-                      transform: `translateY(${railBallY.toFixed(1)}px) rotate(${railBallRot.toFixed(1)}deg)`,
-                    }
-              }
             >
               <circle cx="11" cy="11" r="10" fill="#c8101a" />
               <path
@@ -639,11 +745,10 @@ export function WalkthroughSection({ onStart, loading }: WalkthroughSectionProps
               stroke="#c8101a"
               strokeWidth="6"
               strokeLinecap="round"
-              strokeDasharray={yarnLength || 1}
-              strokeDashoffset={(yarnLength || 1) * (1 - yarnDraw)}
             />
           </svg>
         )}
+
         <div className="bw-journey" aria-label="BriefReady workflow summary">
           {WALKTHROUGH_FINALE.journey.map((item, idx) => (
             <span
