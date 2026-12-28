@@ -341,15 +341,18 @@ export default function FinalBriefPage() {
                 marginBottom: 20,
               }}
             >
-              <div className="mono" style={{ fontSize: 10.5, color: 'var(--green)', letterSpacing: '0.1em', marginBottom: 6 }}>
-                FROZEN BASELINE RECORD &nbsp;|&nbsp; LOCKED: {frozen.frozenAt}
-              </div>
-              <div className="mono print-muted" style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 8 }}>
-                SHA-256: {frozen.hash.slice(0, 24)}...
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+                <div className="freeze-seal-badge">
+                  <span>🔒</span>
+                  <span>SCOPE FREEZE SEAL • LOCKED {frozen.frozenAt}</span>
+                </div>
+                <div className="mono print-muted" style={{ fontSize: 10, color: 'var(--muted)' }}>
+                  SHA-256: {frozen.hash.slice(0, 24)}...
+                </div>
               </div>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.55 }}>
                 {frozen.confirmedValues.map((item, idx) => (
-                  <li key={idx}>{item}</li>
+                  <li key={idx} className="checklist-item-anim">✓ {item}</li>
                 ))}
               </ul>
             </div>

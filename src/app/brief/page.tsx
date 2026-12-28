@@ -69,6 +69,61 @@ export default function BriefPage() {
             </div>
           </div>
 
+          {st.briefLines.length > 0 && (
+            <div
+              style={{
+                marginBottom: 16,
+                padding: '12px 14px',
+                border: '1px solid var(--line)',
+                background: 'rgba(16, 185, 129, 0.06)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span className="mono" style={{ fontSize: 10.5, color: 'var(--green)', letterSpacing: '0.1em' }}>
+                  DELIVERABLES CHECKLIST ({confirmedRows.length} / {st.briefLines.length} LOCKED)
+                </span>
+                <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>
+                  {Math.round((confirmedRows.length / st.briefLines.length) * 100)}%
+                </span>
+              </div>
+              <div style={{ height: 5, background: 'rgba(255,255,255,0.08)', marginBottom: 10 }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.round((confirmedRows.length / st.briefLines.length) * 100)}%`,
+                    background: 'linear-gradient(90deg, #10b981, #34d399)',
+                    transition: 'width 0.35s ease',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 6 }}>
+                {st.briefLines.slice(0, 8).map((ln, idx) => {
+                  const locked = ln.tag !== 'UNCLEAR' && ln.tag !== 'TO BE CONFIRMED';
+                  return (
+                    <div
+                      key={idx}
+                      className="checklist-item-anim"
+                      style={{
+                        fontSize: 11.5,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: locked ? '#a7f3d0' : 'var(--muted)',
+                      }}
+                    >
+                      <span style={{ color: locked ? 'var(--green)' : 'var(--amber)', fontWeight: 700 }}>
+                        {locked ? '✓' : '○'}
+                      </span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ln.title}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {st.briefLines.length === 0 ? (
             <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', padding: '12px 0' }}>
               No brief yet. Paste a client message in Step 01 first.
