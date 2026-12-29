@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
+import QRCode from 'qrcode/lib/browser.js';
 import { QrCode } from 'lucide-react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
@@ -427,7 +427,10 @@ export default function ExportPage() {
     // Encode the self-contained ?p=... URL directly in the QR so it NEVER expires on serverless hosts like Vercel
     QRCode.toString(portalUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'L' })
       .then(setQrSvg)
-      .catch(() => setQrSvg(''));
+      .catch((err) => {
+        console.error('QR generation failed:', err);
+        setQrSvg('');
+      });
   }, [portalUrl, st.portalSid, st.raw, st.questions]);
 
   const finalText =
