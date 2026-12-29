@@ -5,6 +5,14 @@ import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { computeReadiness, EMPTY_STATE, loadState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { computeScopeHash, computeScopeRadar } from '@/lib/briefready/scopeRadar';
+import { buildScopePushbackDraft, type PushbackTone } from '@/lib/briefready/scopePushback';
+import { buildProtectionClauses } from '@/lib/briefready/protectionClauses';
+import { translateToDevSpec } from '@/lib/briefready/dualTranslator';
+import { analyzeClientRisk } from '@/lib/briefready/riskProfiler';
+import { detectContradictions } from '@/lib/briefready/contradictions';
+import { scanAmbiguityTraps } from '@/lib/briefready/ambiguityScanner';
+import { generateSowProposal, recommendPaymentSplit } from '@/lib/briefready/sowGenerator';
+import { LiveWireframePreview } from '@/components/LiveWireframePreview';
 
 interface FrozenBaseline {
   hash: string;
@@ -22,6 +30,14 @@ export default function FinalBriefPage() {
   const [changeMsg, setChangeMsg] = useState('');
   const [diffResult, setDiffResult] = useState<{ added: string[]; matched: string[] } | null>(null);
   const [checkingDiff, setCheckingDiff] = useState(false);
+  const [pushbackTone, setPushbackTone] = useState<PushbackTone>('warm');
+  const [copiedPushback, setCopiedPushback] = useState(false);
+  const [specMode, setSpecMode] = useState<'CLIENT' | 'DEV'>('CLIENT');
+  const [copiedSow, setCopiedSow] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [whatIfExtras, setWhatIfExtras] = useState<Record<string, number>>({});
+  const [scanPulse, setScanPulse] = useState(false);
+  const [holoTilt, setHoloTilt] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     setSt(loadState());
@@ -35,6 +51,62 @@ export default function FinalBriefPage() {
   const confirmed = st.briefLines.filter((l) => l.tag !== 'UNCLEAR' && l.tag !== 'TO BE CONFIRMED');
   const pending = st.briefLines.filter((l) => l.tag === 'UNCLEAR' || l.tag === 'TO BE CONFIRMED');
   const radar = computeScopeRadar(st.raw, st.items, st.briefLines);
+  const risk = analyzeClientRisk(st.raw, st.items, st.alarms);
+  const contradictions = detectContradictions(st.raw);
+  const ambiguity = scanAmbiguityTraps(st.raw);
+  const paymentAdvice = recommendPaymentSplit({
+    riskScore: risk.riskScore,
+    contradictionCount: contradictions.length,
+    trapScore: ambiguity.trapScore,
+  });
+  const clauses = buildProtectionClauses({
+    openGapCount: pending.length,
+    estimatedDaysMin: radar.estimatedDaysMin,
+    estimatedDaysMax: radar.estimatedDaysMax,
+    hasPaymentsOrAi: /\b(payment|stripe|razorpay|ai|chatbot|gpt|gemini)\b/i.test(st.raw),
+  });
+  const extraWhatIfDays = Object.values(whatIfExtras).reduce((sum, d) => sum + d, 0);
+  const projectedMin = radar.estimatedDaysMin + extraWhatIfDays;
+  const projectedMax = radar.estimatedDaysMax + Math.round(extraWhatIfDays * 1.35);
+
+  function toggleAudioBrief() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const summary =
+      `BriefReady Summary. Readiness is ${readiness} percent. ` +
+      `Estimated timeline is ${radar.estimatedDaysMin} to ${radar.estimatedDaysMax} working days. ` +
+      `Recommended payment schedule: ${paymentAdvice.splitLabel}. ` +
+      (confirmed.length
+        ? `Confirmed items include: ${confirmed.slice(0, 4).map((c) => `${c.title}: ${c.value}`).join('. ')}. `
+        : '') +
+      (pending.length
+        ? `There are ${pending.length} open decisions still awaiting client confirmation.`
+        : 'All scope items are confirmed and ready to freeze.');
+    const utter = new SpeechSynthesisUtterance(summary);
+    utter.rate = 1.02;
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    window.speechSynthesis.cancel();
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  }
+
+  const sowText = generateSowProposal({
+    readiness,
+    estimatedDaysMin: radar.estimatedDaysMin,
+    estimatedDaysMax: radar.estimatedDaysMax,
+    complexity: radar.complexity,
+    scopeHash,
+    confirmed: confirmed.map((c) => ({ title: c.title, value: c.value })),
+    pending: pending.map((p) => ({ title: p.title, value: p.value })),
+    clauses,
+    paymentAdvice,
+    referenceWebsites: st.referenceWebsites,
+  });
 
   const canonicalBody =
     `CONFIRMED:${confirmed.map((l) => `${l.title}=${l.value}`).join('|')}` +
@@ -46,6 +118,8 @@ export default function FinalBriefPage() {
 
   function handleFreezeBaseline() {
     if (!scopeHash) return;
+    setScanPulse(true);
+    setTimeout(() => setScanPulse(false), 1100);
     const next: FrozenBaseline = {
       hash: scopeHash,
       frozenAt: new Date().toLocaleString(),
@@ -119,6 +193,8 @@ export default function FinalBriefPage() {
     (confirmed.length
       ? confirmed.map((l) => `• ${l.title}: ${l.value}`).join('\n')
       : '• No confirmed items yet.') +
+    `\n\nPROTECTION CLAUSES\n` +
+    clauses.map((c) => `• ${c.title}: ${c.body}`).join('\n') +
     (pending.length
       ? `\n\nOPEN DECISIONS (TO BE CONFIRMED)\n` + pending.map((l) => `• ${l.title}: ${l.value}`).join('\n')
       : '') +
@@ -215,6 +291,20 @@ export default function FinalBriefPage() {
               <button className="btn-line" type="button" onClick={downloadCleanMd}>
                 DOWNLOAD .MD
               </button>
+              <button className="btn-line" type="button" onClick={toggleAudioBrief}>
+                {speaking ? 'STOP AUDIO BRIEF' : 'LISTEN TO BRIEF'}
+              </button>
+              <button
+                className="btn-line"
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(sowText);
+                  setCopiedSow(true);
+                  setTimeout(() => setCopiedSow(false), 1500);
+                }}
+              >
+                {copiedSow ? 'SOW COPIED!' : 'COPY SOW PROPOSAL'}
+              </button>
               <button
                 className="btn-solid"
                 type="button"
@@ -231,8 +321,26 @@ export default function FinalBriefPage() {
 
           {/* Confirmed Scope Cards */}
           <div style={{ marginBottom: 24 }}>
-            <div className="mono" style={{ fontSize: 11, color: 'var(--green)', letterSpacing: '0.12em', marginBottom: 12 }}>
-              CONFIRMED SCOPE &amp; DECISIONS ({confirmed.length})
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+              <div className="mono" style={{ fontSize: 11, color: 'var(--green)', letterSpacing: '0.12em' }}>
+                CONFIRMED SCOPE &amp; DECISIONS ({confirmed.length})
+              </div>
+              <div className="no-print" style={{ display: 'flex', gap: 6 }}>
+                {(['CLIENT', 'DEV'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="preset-chip"
+                    style={{
+                      borderColor: specMode === m ? 'var(--green)' : 'var(--line)',
+                      color: specMode === m ? 'var(--green)' : 'var(--muted)',
+                    }}
+                    onClick={() => setSpecMode(m)}
+                  >
+                    {m === 'CLIENT' ? 'CLIENT VIEW' : 'DEV SPEC'}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {confirmed.length === 0 ? (
@@ -241,23 +349,33 @@ export default function FinalBriefPage() {
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                {confirmed.map((ln, i) => (
-                  <div
-                    key={i}
-                    className="print-card"
-                    style={{
-                      border: '1px solid var(--line)',
-                      borderLeft: '3px solid var(--green)',
-                      background: 'rgba(0,0,0,0.55)',
-                      padding: '14px 16px',
-                    }}
-                  >
-                    <div className="print-muted" style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{ln.title}</div>
-                    <div style={{ fontSize: 15, fontWeight: 400, color: 'inherit', lineHeight: 1.45 }}>
-                      {ln.value}
+                {confirmed.map((ln, i) => {
+                  const dev = specMode === 'DEV' ? translateToDevSpec(ln.title, ln.value) : null;
+                  return (
+                    <div
+                      key={i}
+                      className="print-card"
+                      style={{
+                        border: '1px solid var(--line)',
+                        borderLeft: '3px solid var(--green)',
+                        background: 'rgba(0,0,0,0.55)',
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div className="print-muted" style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{ln.title}</div>
+                      <div style={{ fontSize: 15, fontWeight: 400, color: 'inherit', lineHeight: 1.45 }}>
+                        {dev ? dev.devSpec : ln.value}
+                      </div>
+                      {dev && (
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 8 }}>
+                          {dev.stackHints.map((h) => (
+                            <span key={h} className="badge b-conf" style={{ fontSize: 8.5 }}>{h}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -330,15 +448,24 @@ export default function FinalBriefPage() {
             </div>
           )}
 
-          {/* Frozen Baseline Snapshot (printed & visible when frozen) */}
+          {/* Frozen Baseline Snapshot (3D Holographic Seal + Laser Sweep) */}
           {frozen && (
             <div
-              className="print-card"
+              className={`print-card holo-freeze-card ${scanPulse ? 'is-scanning' : ''}`}
+              onPointerMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                const nx = (e.clientX - r.left) / r.width - 0.5;
+                const ny = (e.clientY - r.top) / r.height - 0.5;
+                setHoloTilt({ x: nx * 5, y: -ny * 4 });
+              }}
+              onPointerLeave={() => setHoloTilt({ x: 0, y: 0 })}
               style={{
                 border: '1px solid var(--green)',
-                background: 'rgba(27, 138, 90, 0.08)',
+                background:
+                  'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(10, 22, 17, 0.85) 55%, rgba(251, 191, 36, 0.1) 100%)',
                 padding: '14px 16px',
                 marginBottom: 20,
+                transform: `perspective(850px) rotateY(${holoTilt.x.toFixed(2)}deg) rotateX(${holoTilt.y.toFixed(2)}deg)`,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -358,6 +485,43 @@ export default function FinalBriefPage() {
             </div>
           )}
 
+          {/* AI Live Mini-Wireframe Preview */}
+          <LiveWireframePreview
+            confirmed={confirmed.map((c) => ({ title: c.title, value: c.value }))}
+            pending={pending.map((p) => ({ title: p.title, value: p.value }))}
+            rawText={st.raw}
+          />
+
+          {/* Sign-Off & Payment Protection Clauses */}
+          <div
+            className="print-card"
+            style={{
+              border: '1px solid var(--line)',
+              background: 'rgba(16, 185, 129, 0.04)',
+              padding: '14px 16px',
+              marginBottom: 20,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              <div className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--green)', letterSpacing: '0.1em' }}>
+                SIGN-OFF &amp; PAYMENT PROTECTION CLAUSES
+              </div>
+              <span className={`badge ${paymentAdvice.riskTier === 'HIGH' ? 'b-miss' : paymentAdvice.riskTier === 'MEDIUM' ? 'b-unc' : 'b-conf'}`}>
+                {paymentAdvice.splitLabel} ({paymentAdvice.riskTier} RISK)
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+              {clauses.map((cl) => (
+                <div key={cl.id} style={{ border: '1px solid var(--line)', padding: '9px 11px', background: 'rgba(0,0,0,0.3)' }}>
+                  <div className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
+                    {cl.title}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>{cl.body}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Original Client Message Receipt */}
           <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
             <div className="mono print-muted" style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '0.12em', marginBottom: 8 }}>
@@ -365,6 +529,61 @@ export default function FinalBriefPage() {
             </div>
             <div className="print-quote" style={{ fontSize: 13, color: '#cbd5d5', lineHeight: 1.6, fontStyle: 'italic' }}>
               &ldquo;{st.raw || 'No message provided'}&rdquo;
+            </div>
+          </div>
+
+          {/* Interactive What-If Scope Creep Simulator */}
+          <div
+            className="no-print"
+            style={{
+              border: '1px solid var(--line)',
+              background: 'rgba(0,0,0,0.35)',
+              padding: '12px 14px',
+              marginBottom: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--amber)' }}>
+                WHAT-IF SCOPE CREEP SIMULATOR // TEST ADD-ONS BEFORE SAYING YES
+              </span>
+              <span className="badge b-unc">
+                PROJECTED: ~{projectedMin}–{projectedMax} DAYS {extraWhatIfDays > 0 ? `(+${extraWhatIfDays}d ADD-ON)` : '(BASELINE)'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { id: 'login', label: '+ Login & Roles (+3d)', days: 3 },
+                { id: 'payments', label: '+ Online Payments (+5d)', days: 5 },
+                { id: 'admin', label: '+ Admin Dashboard (+3d)', days: 3 },
+                { id: 'mobile', label: '+ Mobile App (+7d)', days: 7 },
+              ].map((opt) => {
+                const active = !!whatIfExtras[opt.id];
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="preset-chip"
+                    style={{
+                      borderColor: active ? 'var(--amber)' : 'var(--line)',
+                      color: active ? 'var(--amber)' : 'var(--muted)',
+                      background: active ? 'rgba(251, 191, 36, 0.12)' : 'transparent',
+                    }}
+                    onClick={() =>
+                      setWhatIfExtras((prev) => {
+                        const next = { ...prev };
+                        if (next[opt.id]) delete next[opt.id];
+                        else next[opt.id] = opt.days;
+                        return next;
+                      })
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -390,24 +609,98 @@ export default function FinalBriefPage() {
               </button>
             </div>
             {diffResult && (
-              <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
-                <div className="print-card" style={{ border: '1px solid var(--line)', borderLeft: '3px solid var(--red)', padding: 10 }}>
-                  <div className="mono" style={{ fontSize: 10, color: 'var(--red)', marginBottom: 6 }}>
-                    NEW SCOPE ADDED ({diffResult.added.length})
+              <>
+                <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                  <div className="print-card" style={{ border: '1px solid var(--line)', borderLeft: '3px solid var(--red)', padding: 10 }}>
+                    <div className="mono" style={{ fontSize: 10, color: 'var(--red)', marginBottom: 6 }}>
+                      NEW SCOPE ADDED ({diffResult.added.length})
+                    </div>
+                    <div className="mono" style={{ fontSize: 11.5 }}>
+                      {diffResult.added.length ? diffResult.added.join(', ') : 'None — no new scope detected.'}
+                    </div>
                   </div>
-                  <div className="mono" style={{ fontSize: 11.5 }}>
-                    {diffResult.added.length ? diffResult.added.join(', ') : 'None — no new scope detected.'}
+                  <div className="print-card" style={{ border: '1px solid var(--line)', borderLeft: '3px solid var(--green)', padding: 10 }}>
+                    <div className="mono" style={{ fontSize: 10, color: 'var(--green)', marginBottom: 6 }}>
+                      ALREADY IN BASELINE ({diffResult.matched.length})
+                    </div>
+                    <div className="mono" style={{ fontSize: 11.5 }}>
+                      {diffResult.matched.length ? diffResult.matched.join(', ') : 'None'}
+                    </div>
                   </div>
                 </div>
-                <div className="print-card" style={{ border: '1px solid var(--line)', borderLeft: '3px solid var(--green)', padding: 10 }}>
-                  <div className="mono" style={{ fontSize: 10, color: 'var(--green)', marginBottom: 6 }}>
-                    ALREADY IN BASELINE ({diffResult.matched.length})
-                  </div>
-                  <div className="mono" style={{ fontSize: 11.5 }}>
-                    {diffResult.matched.length ? diffResult.matched.join(', ') : 'None'}
-                  </div>
-                </div>
-              </div>
+
+                {diffResult.added.length > 0 && (() => {
+                  const pushback = buildScopePushbackDraft({
+                    addedItems: diffResult.added,
+                    frozenHash: frozen?.hash || scopeHash,
+                    tone: pushbackTone,
+                  });
+                  return (
+                    <div
+                      className="no-print"
+                      style={{
+                        marginTop: 12,
+                        border: '1px solid rgba(251, 191, 36, 0.45)',
+                        background: 'rgba(251, 191, 36, 0.06)',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                        <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--amber)' }}>
+                          ONE-CLICK POLITE SCOPE PUSHBACK DRAFTER (+{pushback.extraDaysMin}–{pushback.extraDaysMax}d)
+                        </span>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {(['warm', 'clear', 'executive'] as const).map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              className="preset-chip"
+                              style={{
+                                borderColor: pushbackTone === t ? 'var(--amber)' : 'var(--line)',
+                                color: pushbackTone === t ? 'var(--amber)' : 'var(--muted)',
+                              }}
+                              onClick={() => setPushbackTone(t)}
+                            >
+                              {t.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <pre
+                        style={{
+                          margin: 0,
+                          whiteSpace: 'pre-wrap',
+                          fontFamily: 'inherit',
+                          fontSize: 12,
+                          lineHeight: 1.5,
+                          color: 'var(--text)',
+                          background: 'rgba(0,0,0,0.35)',
+                          padding: '10px 12px',
+                          border: '1px solid var(--line)',
+                        }}
+                      >
+                        {pushback.replyText}
+                      </pre>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn-solid"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(pushback.replyText);
+                            setCopiedPushback(true);
+                            setTimeout(() => setCopiedPushback(false), 1500);
+                          }}
+                        >
+                          {copiedPushback ? 'COPIED PUSHBACK!' : 'COPY POLITE PUSHBACK'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
             )}
           </div>
           </div>

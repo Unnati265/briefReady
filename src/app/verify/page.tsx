@@ -5,6 +5,10 @@ import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { VerifierPrism3D } from '@/components/VerifierPrism3D';
 import { analyzeViaBackend, EMPTY_STATE, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { analyzeClientRisk } from '@/lib/briefready/riskProfiler';
+import { detectContradictions } from '@/lib/briefready/contradictions';
+import { scanAmbiguityTraps } from '@/lib/briefready/ambiguityScanner';
+import { huntSilentEdgeCases } from '@/lib/briefready/edgeCaseHunter';
+import { decodeClientPersona } from '@/lib/briefready/clientDecoder';
 
 export default function VerifyPage() {
   const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
@@ -26,6 +30,18 @@ export default function VerifyPage() {
   const verified = quoted.filter((i) => st.raw.toLowerCase().includes(i.quote.toLowerCase()));
   const selected = st.items[sel];
   const risk = analyzeClientRisk(st.raw, st.items, st.alarms);
+  const contradictions = detectContradictions(st.raw);
+  const ambiguity = scanAmbiguityTraps(st.raw);
+  const playbook = decodeClientPersona(st.raw);
+  const edgeCases = huntSilentEdgeCases(
+    st.raw,
+    st.briefLines.map((b) => b.value)
+  );
+
+  function addEdgeCaseClause(title: string, clause: string) {
+    const nextRaw = st.raw.trim() ? `${st.raw.trim()}\n${clause}` : clause;
+    analyzeViaBackend(nextRaw).then(setSt).catch(() => {});
+  }
 
   const updateBeam = useCallback(() => {
     const grid = gridRef.current;
@@ -198,6 +214,159 @@ export default function VerifyPage() {
               {st.alarms.map((a, i) => (
                 <div key={i}>// {a}</div>
               ))}
+            </div>
+          )}
+
+          {contradictions.length > 0 && (
+            <div
+              style={{
+                marginTop: 14,
+                border: '1px solid var(--red)',
+                background: 'rgba(217, 107, 107, 0.08)',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--red)', letterSpacing: '0.1em' }}>
+                  AI CONTRADICTION DETECTOR ({contradictions.length} CONFLICT{contradictions.length === 1 ? '' : 'S'})
+                </span>
+                <span className="badge b-miss">NEEDS CLIENT CHOICE</span>
+              </div>
+              {contradictions.map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    borderTop: '1px solid rgba(217, 107, 107, 0.28)',
+                    paddingTop: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{c.title}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                    <div style={{ padding: '7px 9px', border: '1px solid var(--line)', background: 'rgba(0,0,0,0.3)', fontSize: 11 }}>
+                      <div className="mono" style={{ fontSize: 9, color: 'var(--amber)', marginBottom: 3 }}>QUOTE A</div>
+                      &ldquo;{c.quoteA}&rdquo;
+                    </div>
+                    <div style={{ padding: '7px 9px', border: '1px solid var(--line)', background: 'rgba(0,0,0,0.3)', fontSize: 11 }}>
+                      <div className="mono" style={{ fontSize: 9, color: 'var(--red)', marginBottom: 3 }}>QUOTE B (CLASH)</div>
+                      &ldquo;{c.quoteB}&rdquo;
+                    </div>
+                  </div>
+                  <div className="mono" style={{ fontSize: 10.5, color: '#fde68a' }}>
+                    ASK CLIENT: {c.suggestedQuestion}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {ambiguity.traps.length > 0 && (
+            <div
+              style={{
+                marginTop: 12,
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                background: 'rgba(251, 191, 36, 0.06)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--amber)' }}>
+                  AMBIGUITY TRAP SCANNER ({ambiguity.traps.length} TRAP WORDS • SCORE {ambiguity.trapScore}/100)
+                </span>
+              </div>
+              {ambiguity.traps.map((t) => (
+                <div key={t.id} style={{ fontSize: 11.5, borderTop: '1px solid rgba(251,191,36,0.2)', paddingTop: 6 }}>
+                  <span className="badge b-unc" style={{ fontSize: 9, marginRight: 6 }}>&ldquo;{t.phrase}&rdquo;</span>
+                  <span style={{ color: 'var(--muted)' }}>{t.risk}</span>
+                  <div className="mono" style={{ fontSize: 10, color: '#a7f3d0', marginTop: 2 }}>
+                    LOCKED DEFINITION: {t.lockDefinition}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {edgeCases.length > 0 && (
+            <div
+              style={{
+                marginTop: 12,
+                border: '1px solid var(--line)',
+                background: 'rgba(16, 185, 129, 0.05)',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--green)' }}>
+                  AI SILENT EDGE-CASE HUNTER ({edgeCases.length} UNSTATED PRODUCTION RISKS)
+                </span>
+              </div>
+              {edgeCases.map((ec) => (
+                <div
+                  key={ec.id}
+                  style={{
+                    borderTop: '1px solid var(--line)',
+                    paddingTop: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--amber)' }}>
+                      {ec.domain} • {ec.severity}
+                    </span>
+                    <button
+                      type="button"
+                      className="preset-chip"
+                      style={{ fontSize: 9.5, borderColor: 'var(--green)', color: 'var(--green)' }}
+                      onClick={() => addEdgeCaseClause(ec.title, ec.proposedClause)}
+                    >
+                      + LOCK INTO BRIEF
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 600 }}>{ec.title}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{ec.whyItMatters}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {st.raw.trim().length > 0 && (
+            <div
+              style={{
+                marginTop: 12,
+                border: '1px solid var(--line)',
+                background: 'rgba(0,0,0,0.32)',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--green)' }}>
+                  AI CLIENT COMMUNICATION DECODER
+                </span>
+                <span className={`badge b-${playbook.badgeTone}`} style={{ fontSize: 9 }}>
+                  {playbook.persona}
+                </span>
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+                {playbook.tactics.map((t, idx) => (
+                  <li key={idx}>{t}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>

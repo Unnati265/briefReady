@@ -1459,3 +1459,209 @@ input.code-input:focus {
     color: #1f2937 !important;
   }
 }
+
+/* ---------------- READINESS 80%+ PULSE & HOLOGRAPHIC FREEZE CARD ---------------- */
+.readiness-btn.is-ready-80 {
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  animation: readinessPulse80 2.4s ease-out infinite;
+}
+
+@keyframes readinessPulse80 {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  70% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.holo-freeze-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.25s ease;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), 0 0 26px rgba(16, 185, 129, 0.18);
+}
+
+.holo-freeze-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(52, 211, 153, 0.18) 48%, rgba(251, 191, 36, 0.14) 52%, transparent 70%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+
+.holo-freeze-card:hover::after,
+.holo-freeze-card.is-scanning::after {
+  animation: holoLaserSweep 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes holoLaserSweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(120%); }
+}
+
+/* ---------------- WORKSPACE ENTRANCE & TACTILE BUTTONS ---------------- */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+main.workspace {
+  will-change: transform, opacity;
+  animation: workspaceFadeIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes workspaceFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.btn-solid,
+.btn-line,
+.preset-chip {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-solid:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32);
+}
+
+.btn-line:hover:not(:disabled),
+.preset-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.14);
+}
+
+.btn-solid:active:not(:disabled),
+.btn-line:active:not(:disabled),
+.preset-chip:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* ---------------- CUTE SNEAKING & WINKING BAYMAX TRANSITION (FINGERS FIRST) ---------------- */
+.step-cartoon-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: rgba(6, 11, 9, 0.2);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  overflow: hidden;
+  animation: botOverlayFade 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes botOverlayFade {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.bot-sneak-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  transform: translate3d(0, -24px, 0);
+}
+
+.bot-wink-svg {
+  width: clamp(480px, 52vw, 760px);
+  height: 92vh;
+  overflow: visible;
+  filter: drop-shadow(22px 26px 60px rgba(16, 185, 129, 0.4));
+}
+
+/* Phase 1: Fingers grip the left edge FIRST (0% -> 20%) and release LAST (82% -> 100%) */
+.bot-grip-hand {
+  will-change: transform, opacity;
+  animation: baymaxFingersGrip 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes baymaxFingersGrip {
+  0% { opacity: 0; transform: translate3d(-44px, 0, 0); }
+  16%, 82% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-48px, 0, 0); }
+}
+
+/* Phase 2: Head & belly lean out AFTER fingers grip, hold for wink, and slip back BEFORE fingers release */
+.bot-peek-body {
+  transform-box: view-box;
+  transform-origin: 12px 192px;
+  will-change: transform, opacity;
+  animation: baymaxBodyPeek 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes baymaxBodyPeek {
+  0%, 14% {
+    opacity: 0;
+    transform: translate3d(-290px, 12px, 0) rotate(-4deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(8deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(6px, -4px, 0) rotate(10deg);
+  }
+  86%, 100% {
+    opacity: 0;
+    transform: translate3d(-290px, 12px, 0) rotate(-4deg);
+  }
+}
+
+.bot-wink-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eyeWink 1.4s ease-in-out forwards;
+}
+
+@keyframes eyeWink {
+  0%, 42% { transform: scaleY(1); }
+  50%, 60% { transform: scaleY(0.08); }
+  68%, 100% { transform: scaleY(1); }
+}
+
+.bot-wink-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparklePop 1.4s ease-out forwards;
+}
+
+@keyframes sparklePop {
+  0%, 44% { opacity: 0; transform: scale(0) rotate(0deg); }
+  54% { opacity: 1; transform: scale(1.25) rotate(20deg); }
+  64% { opacity: 0.9; transform: scale(1) rotate(45deg); }
+  76%, 100% { opacity: 0; transform: scale(0.2) rotate(70deg); }
+}
+
+.bot-sweep-pill {
+  margin-left: 22px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #a7f3d0;
+  background: rgba(8, 18, 14, 0.9);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  padding: 4px 12px;
+  border-radius: 99px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+

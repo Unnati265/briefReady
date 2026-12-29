@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
+import { StepCartoonTransition } from '@/components/StepCartoonTransition';
 import { verifyEvidence } from '@/lib/briefready/verifier';
 
 interface Props {
@@ -31,6 +32,11 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
   const [dockExpanded, setDockExpanded] = useState(false);
   const [dashDrawerOpen, setDashDrawerOpen] = useState(false);
   const [gustIdx, setGustIdx] = useState<number | null>(null);
+  const [transitionState, setTransitionState] = useState<{
+    fromIdx: number;
+    toIdx: number;
+    href: string;
+  } | null>(null);
   const [fakeAttackResult, setFakeAttackResult] = useState<{
     proposed: string;
     accepted: boolean;
@@ -62,8 +68,36 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     router.push('/paste');
   }
 
+  function navigateWithCartoons(href: string, idx: number) {
+    if (pathname === href) return;
+    const fromIdx = Math.max(0, TABS.findIndex((x) => x.href === pathname));
+    setGustIdx(idx);
+    setTimeout(() => setGustIdx((cur) => (cur === idx ? null : cur)), 850);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      router.push(href);
+      return;
+    }
+
+    setTransitionState({ fromIdx, toIdx: idx, href });
+    setTimeout(() => {
+      router.push(href);
+    }, 620);
+    setTimeout(() => {
+      setTransitionState(null);
+    }, 1400);
+  }
+
   return (
     <div className="app-shell">
+      <StepCartoonTransition
+        fromIdx={transitionState?.fromIdx ?? 0}
+        toIdx={transitionState?.toIdx ?? 0}
+        targetHref={transitionState?.href ?? null}
+      />
       <header className="hud">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
@@ -105,9 +139,9 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
               <Link
                 key={t.href}
                 href={t.href}
-                onClick={() => {
-                  setGustIdx(idx);
-                  setTimeout(() => setGustIdx((cur) => (cur === idx ? null : cur)), 950);
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateWithCartoons(t.href, idx);
                 }}
                 className={`tab-btn ${isActive ? 'active' : ''} ${gustIdx === idx ? 'is-wind' : ''}`}
               >
@@ -122,7 +156,11 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
         </nav>
 
         <div className="menubar-actions">
-          <button className="readiness-btn" type="button" onClick={() => setShowReadinessModal(true)}>
+          <button
+            className={`readiness-btn ${readiness >= 80 ? 'is-ready-80' : ''}`}
+            type="button"
+            onClick={() => setShowReadinessModal(true)}
+          >
             <span className="t-dot" style={{ background: dotColor }} />
             <span>
               READINESS: <strong>{readiness}%</strong>
@@ -135,7 +173,17 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             CLEAR
           </button>
           {nextHref && (
-            <Link href={nextHref} className="btn-solid">
+            <Link
+              href={nextHref}
+              className="btn-solid"
+              onClick={(e) => {
+                const tabIdx = TABS.findIndex((x) => x.href === nextHref);
+                if (tabIdx !== -1) {
+                  e.preventDefault();
+                  navigateWithCartoons(nextHref, tabIdx);
+                }
+              }}
+            >
               {nextLabel}
             </Link>
           )}

@@ -1,13 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WalkthroughSection } from '@/components/walkthrough/WalkthroughSection';
 import { TornPaperBotsSection } from '@/components/TornPaperBotsSection';
+import { ChatToBriefSlider } from '@/components/ChatToBriefSlider';
+import { LandingScrollNav } from '@/components/LandingScrollNav';
 
 export default function IntroPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [handshaking, setHandshaking] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      setHandshaking(y > 20 && y < 680);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   function handleStart() {
     setLoading(true);
@@ -16,7 +29,8 @@ export default function IntroPage() {
 
   return (
     <>
-      <div className="intro-wrap">
+      <LandingScrollNav />
+      <div id="intro-top" className="intro-wrap">
         <div className="intro-top">
           <div className="brand">
             <img src="/br-logo.png" alt="BriefReady" style={{ height: 30, width: 'auto', display: 'block' }} />
@@ -114,11 +128,21 @@ export default function IntroPage() {
 
         <div className="intro-foot">
           <span>BRIEFREADY</span>
-          <span>SCROLL TO EXPLORE WORKFLOW ↓</span>
+          <span
+            style={{
+              color: handshaking ? '#34d399' : undefined,
+              textShadow: handshaking ? '0 0 12px rgba(16, 185, 129, 0.7)' : undefined,
+              transition: 'color 0.25s ease, text-shadow 0.25s ease',
+            }}
+          >
+            {handshaking ? '● CLIENT ↔ DEV ALIGNED' : 'SCROLL TO EXPLORE WORKFLOW ↓'}
+          </span>
         </div>
       </div>
 
       <TornPaperBotsSection />
+
+      <ChatToBriefSlider />
 
       <WalkthroughSection onStart={handleStart} loading={loading} />
     </>
