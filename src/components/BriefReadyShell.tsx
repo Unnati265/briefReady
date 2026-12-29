@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
@@ -38,6 +38,19 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     reason: string;
   } | null>(null);
   const showFloatingDock = pathname === '/paste' || pathname === '/verify' || pathname === '/brief';
+
+  useEffect(() => {
+    if (!dashDrawerOpen && !showReadinessModal && !showReport) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDashDrawerOpen(false);
+        setShowReadinessModal(false);
+        setShowReport(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dashDrawerOpen, showReadinessModal, showReport]);
 
   const readiness = computeReadiness(state.items);
   const dotColor = readiness >= 75 ? 'var(--green)' : readiness >= 45 ? 'var(--amber)' : 'var(--red)';
@@ -185,7 +198,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
 
       {dashDrawerOpen && (
         <div
-          className="no-print"
+          className="no-print ux-overlay-in"
           style={{
             position: 'fixed',
             inset: 0,
@@ -196,6 +209,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
           onClick={() => setDashDrawerOpen(false)}
         >
           <aside
+            className="ux-drawer-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: 260,
@@ -343,6 +357,8 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
 
       {showReadinessModal && (
         <div
+          className="ux-overlay-in"
+          onClick={() => setShowReadinessModal(false)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -355,7 +371,11 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             padding: 24,
           }}
         >
-          <div style={{ maxWidth: 520, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}>
+          <div
+            className="ux-dialog-in"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 520, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}
+          >
             <div
               style={{
                 display: 'flex',
@@ -394,6 +414,8 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
 
       {showReport && (
         <div
+          className="ux-overlay-in"
+          onClick={() => setShowReport(false)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -406,7 +428,11 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
             padding: 24,
           }}
         >
-          <div style={{ maxWidth: 560, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}>
+          <div
+            className="ux-dialog-in"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 560, width: '100%', background: '#080c0b', border: '1px solid var(--green)', padding: 24 }}
+          >
             <div
               style={{
                 display: 'flex',

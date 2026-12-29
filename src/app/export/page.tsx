@@ -37,6 +37,15 @@ export default function ExportPage() {
   const [qrError, setQrError] = useState('');
   const [qrTargetUrl, setQrTargetUrl] = useState('');
   const [briefFilter, setBriefFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
+
+  useEffect(() => {
+    if (!showQr) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowQr(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showQr]);
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const mcqPicks = st.mcqPicks ?? {};
   const stRef = useRef(st);
@@ -869,6 +878,7 @@ export default function ExportPage() {
 
       {showQr && typeof document !== 'undefined' && createPortal(
         <div
+          className="ux-overlay-in"
           style={{
             position: 'fixed',
             inset: 0,
@@ -883,6 +893,7 @@ export default function ExportPage() {
           onClick={() => setShowQr(false)}
         >
           <div
+            className="ux-dialog-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               maxWidth: 360,

@@ -669,6 +669,25 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
+  animation: brOverlayFade 0.18s ease-out both;
+}
+
+@keyframes brOverlayFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.br-btn-primary:active:not(:disabled),
+.br-btn-secondary:active:not(:disabled),
+.br-btn-danger:active:not(:disabled),
+.br-icon-btn:active:not(:disabled),
+.br-filter-pill:active:not(:disabled),
+.br-tab-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.br-nav-item:active {
+  transform: translateX(2px);
 }
 
 .br-modal {
