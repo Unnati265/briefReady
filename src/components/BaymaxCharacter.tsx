@@ -87,7 +87,10 @@ export function BaymaxCharacter({ variant, side = 'left', className }: BaymaxPro
       </defs>
 
       {/* Chubby Baymax Marshmallow Belly + Head + Right Arm (pivots from gripping hand) */}
-      <g className="bot-peek-body">
+      <g
+        className="bot-peek-body"
+        style={{ transformBox: 'view-box', transformOrigin: '12px 192px' }}
+      >
         <ellipse
           cx="188"
           cy="268"
@@ -151,13 +154,22 @@ export function BaymaxCharacter({ variant, side = 'left', className }: BaymaxPro
         <circle cx="138" cy="113" r="3.2" fill="rgba(255,255,255,0.45)" />
 
         {/* Right Eye (Winks!) — explicit viewBox origin so CSS minifiers & all browsers wink reliably */}
-        <ellipse className="bot-wink-eye" cx="222" cy="118" rx="12.5" ry="12.5" fill="#111827" />
+        <ellipse
+          className="bot-wink-eye"
+          cx="222"
+          cy="118"
+          rx="12.5"
+          ry="12.5"
+          fill="#111827"
+          style={{ transformBox: 'view-box', transformOrigin: '222px 118px' }}
+        />
 
         {/* Cute Wink Sparkle */}
         <path
           className="bot-wink-sparkle"
           d="M248 92 L251 99 L258 102 L251 105 L248 112 L245 105 L238 102 L245 99 Z"
           fill="#fbbf24"
+          style={{ transformBox: 'view-box', transformOrigin: '248px 102px' }}
         />
       </g>
 

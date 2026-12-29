@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
-import { StepCartoonTransition } from '@/components/StepCartoonTransition';
+import { useStepTransition } from '@/components/StepTransitionProvider';
 import { verifyEvidence } from '@/lib/briefready/verifier';
 
 interface Props {
@@ -27,16 +27,12 @@ const TABS = [
 export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'NEXT STEP →', children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  const { navigateWithBaymax } = useStepTransition();
   const [showReport, setShowReport] = useState(false);
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [dashDrawerOpen, setDashDrawerOpen] = useState(false);
   const [gustIdx, setGustIdx] = useState<number | null>(null);
-  const [transitionState, setTransitionState] = useState<{
-    fromIdx: number;
-    toIdx: number;
-    href: string;
-  } | null>(null);
   const [fakeAttackResult, setFakeAttackResult] = useState<{
     proposed: string;
     accepted: boolean;
@@ -73,31 +69,11 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     const fromIdx = Math.max(0, TABS.findIndex((x) => x.href === pathname));
     setGustIdx(idx);
     setTimeout(() => setGustIdx((cur) => (cur === idx ? null : cur)), 850);
-
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      router.push(href);
-      return;
-    }
-
-    setTransitionState({ fromIdx, toIdx: idx, href });
-    setTimeout(() => {
-      router.push(href);
-    }, 620);
-    setTimeout(() => {
-      setTransitionState(null);
-    }, 1400);
+    navigateWithBaymax(href, fromIdx, idx);
   }
 
   return (
     <div className="app-shell">
-      <StepCartoonTransition
-        fromIdx={transitionState?.fromIdx ?? 0}
-        toIdx={transitionState?.toIdx ?? 0}
-        targetHref={transitionState?.href ?? null}
-      />
       <header className="hud">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button

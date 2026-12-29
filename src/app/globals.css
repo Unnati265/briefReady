@@ -1554,10 +1554,12 @@ main.workspace {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  background: rgba(6, 11, 9, 0.2);
-  backdrop-filter: blur(4px);
+  background: radial-gradient(circle at 18% 50%, rgba(16, 185, 129, 0.14), rgba(6, 11, 9, 0.42) 62%);
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
+  will-change: opacity;
+  backface-visibility: hidden;
   animation: botOverlayFade 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1575,13 +1577,16 @@ main.workspace {
   align-items: flex-start;
   gap: 8px;
   transform: translate3d(0, -24px, 0);
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .bot-wink-svg {
   width: clamp(480px, 52vw, 760px);
   height: 92vh;
   overflow: visible;
-  filter: drop-shadow(22px 26px 60px rgba(16, 185, 129, 0.4));
+  filter: drop-shadow(12px 14px 28px rgba(16, 185, 129, 0.32));
+  transform: translateZ(0);
 }
 
 /* Phase 1: Fingers grip the left edge FIRST (0% -> 20%) and release LAST (82% -> 100%) */

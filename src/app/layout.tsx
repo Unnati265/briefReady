@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
 import { HandshakeCanvas } from '@/components/HandshakeCanvas';
+import { StepTransitionProvider } from '@/components/StepTransitionProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Script src="https://unpkg.com/three@0.160.0/build/three.min.js" strategy="afterInteractive" />
         <HandshakeCanvas />
-        {children}
+        <StepTransitionProvider>{children}</StepTransitionProvider>
       </body>
     </html>
   );
