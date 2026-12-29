@@ -34,6 +34,8 @@ export default function ExportPage() {
   const [copiedTradeoff, setCopiedTradeoff] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [qrSvg, setQrSvg] = useState('');
+  const [qrError, setQrError] = useState('');
+  const [qrTargetUrl, setQrTargetUrl] = useState('');
   const [briefFilter, setBriefFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const mcqPicks = st.mcqPicks ?? {};
@@ -125,7 +127,7 @@ export default function ExportPage() {
           saveState(withSid);
           setSt(withSid);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, []);
 
@@ -138,7 +140,7 @@ export default function ExportPage() {
     try {
       const saved = localStorage.getItem(`briefready_portal_reply_${sid}`);
       if (saved) applyPortalBundle(JSON.parse(saved) as PortalReplyBundle, 'DIRECT SYNC');
-    } catch {}
+    } catch { }
 
     let ch: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -154,7 +156,7 @@ export default function ExportPage() {
       if (ev.key === `briefready_portal_reply_${sid}` && ev.newValue) {
         try {
           applyPortalBundle(JSON.parse(ev.newValue) as PortalReplyBundle, 'DIRECT LIVE SYNC');
-        } catch {}
+        } catch { }
       }
     };
     window.addEventListener('storage', onStorage);
@@ -167,7 +169,7 @@ export default function ExportPage() {
         if (data.found && data.bundle) {
           applyPortalBundle(data.bundle, 'DIRECT PHONE/REMOTE SYNC');
         }
-      } catch {}
+      } catch { }
     };
     poll();
     const timer = setInterval(poll, 3000);
@@ -394,15 +396,26 @@ export default function ExportPage() {
   const portalUrl =
     typeof window !== 'undefined' && st.questions.length > 0
       ? `${PORTAL_ORIGIN}/reply?p=${encodeURIComponent(
-          encodePortalPayload(st.raw, st.questions, 'Project Brief Clarification', st.portalSid)
-        )}`
+        encodePortalPayload(st.raw, st.questions, 'Project Brief Clarification', st.portalSid)
+      )}`
       : '';
+
+  const qrShortUrl =
+    typeof window !== 'undefined' && st.questions.length > 0 && st.portalSid
+      ? `${PORTAL_ORIGIN}/reply?sid=${encodeURIComponent(st.portalSid)}`
+      : portalUrl;
 
   useEffect(() => {
     if (!portalUrl || !st.questions.length) {
       setQrSvg('');
+      setQrError('');
+      setQrTargetUrl('');
       return;
     }
+
+    let cancelled = false;
+    setQrError('');
+
     if (st.portalSid) {
       fetch(`${PORTAL_ORIGIN}/api/portal`, {
         method: 'POST',
@@ -422,16 +435,55 @@ export default function ExportPage() {
             })),
           },
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     }
-    // Encode the self-contained ?p=... URL directly in the QR so it NEVER expires on serverless hosts like Vercel
-    QRCode.toString(portalUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'L' })
-      .then(setQrSvg)
-      .catch((err) => {
-        console.error('QR generation failed:', err);
+
+    // Prefer the self-contained ?p=... URL when it fits comfortably in a scannable QR code;
+    // otherwise fall back to the short ?sid=... URL so generation never exceeds QR capacity (~2.9KB).
+    const preferSelfContained = portalUrl.length <= 1200;
+    const primaryUrl = preferSelfContained ? portalUrl : qrShortUrl || portalUrl;
+    const primaryEcc = preferSelfContained ? 'L' : 'M';
+
+    QRCode.toString(primaryUrl, {
+      type: 'svg',
+      width: 220,
+      margin: 2,
+      errorCorrectionLevel: primaryEcc,
+    })
+      .then((svg: string) => {
+        if (cancelled) return;
+        setQrSvg(svg);
+        setQrTargetUrl(primaryUrl);
+      })
+      .catch(() => {
+        if (qrShortUrl && qrShortUrl !== primaryUrl) {
+          return QRCode.toString(qrShortUrl, {
+            type: 'svg',
+            width: 220,
+            margin: 2,
+            errorCorrectionLevel: 'M',
+          })
+            .then((svg: string) => {
+              if (cancelled) return;
+              setQrSvg(svg);
+              setQrTargetUrl(qrShortUrl);
+            })
+            .catch((err: unknown) => {
+              if (cancelled) return;
+              console.error('QR generation failed:', err);
+              setQrSvg('');
+              setQrError('Could not generate QR code for this link. Use Copy Link below.');
+            });
+        }
+        if (cancelled) return;
         setQrSvg('');
+        setQrError('Could not generate QR code for this link. Use Copy Link below.');
       });
-  }, [portalUrl, st.portalSid, st.raw, st.questions]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [portalUrl, qrShortUrl, st.portalSid, st.raw, st.questions]);
 
   const finalText =
     `PROJECT BRIEF\nReadiness: ${readiness}% | Verified Sources: 100%\n\n` +
@@ -698,9 +750,8 @@ export default function ExportPage() {
                 SCOPE RADAR // ~{radar.estimatedDaysMin}–{radar.estimatedDaysMax} DAYS EST.
               </span>
               <span
-                className={`badge ${
-                  radar.complexity === 'Heavy' ? 'b-miss' : radar.complexity === 'Standard' ? 'b-unc' : 'b-conf'
-                }`}
+                className={`badge ${radar.complexity === 'Heavy' ? 'b-miss' : radar.complexity === 'Standard' ? 'b-unc' : 'b-conf'
+                  }`}
               >
                 {radar.complexity.toUpperCase()} SCOPE
               </span>
@@ -862,20 +913,26 @@ export default function ExportPage() {
                 }}
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
+            ) : qrError ? (
+              <div className="mono" style={{ padding: 28, fontSize: 11, color: '#fca5a5' }}>
+                {qrError}
+              </div>
             ) : (
               <div className="mono" style={{ padding: 40, fontSize: 11, color: 'var(--muted)' }}>
                 Generating QR...
               </div>
             )}
             <div className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 16 }}>
-              Scan with any phone camera. Client taps A/B/C + adds a note — Readiness updates here automatically.
+              Scan with any phone camera. Opens{' '}
+              <span style={{ color: 'var(--green)' }}>{PORTAL_ORIGIN}</span>
+              {' '}— Readiness updates here automatically.
             </div>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 type="button"
                 className="btn-solid"
                 onClick={() => {
-                  navigator.clipboard?.writeText(portalUrl);
+                  navigator.clipboard?.writeText(qrTargetUrl || portalUrl);
                   setCopiedLink(true);
                   setTimeout(() => setCopiedLink(false), 1500);
                 }}
