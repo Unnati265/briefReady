@@ -19,6 +19,9 @@ import { computeScopeRadar, getOptionImpactPreview } from '@/lib/briefready/scop
 
 const VAGUE_FILLERS = /^(ok(?:ay)?|yes|yep|yeah|no|nah|cool|fine|sure|thanks?|thank you|sounds good|got it)[!.\s]*$/i;
 
+// Deployed origin used for the client reply portal so QR codes / links work on phones.
+const PORTAL_ORIGIN = process.env.NEXT_PUBLIC_PORTAL_ORIGIN || 'https://briefready2.vercel.app';
+
 export default function ExportPage() {
   const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
   const [reply, setReply] = useState('');
@@ -157,7 +160,7 @@ export default function ExportPage() {
 
     const poll = async () => {
       try {
-        const res = await fetch(`/api/portal?sid=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+        const res = await fetch(`${PORTAL_ORIGIN}/api/portal?sid=${encodeURIComponent(sid)}`, { cache: 'no-store' });
         if (!res.ok) return;
         const data = (await res.json()) as { found?: boolean; bundle?: PortalReplyBundle };
         if (data.found && data.bundle) {
@@ -389,14 +392,14 @@ export default function ExportPage() {
 
   const portalUrl =
     typeof window !== 'undefined' && st.questions.length > 0
-      ? `${window.location.origin}/reply?p=${encodeURIComponent(
+      ? `${PORTAL_ORIGIN}/reply?p=${encodeURIComponent(
           encodePortalPayload(st.raw, st.questions, 'Project Brief Clarification', st.portalSid)
         )}`
       : '';
 
   const qrShortUrl =
     typeof window !== 'undefined' && st.questions.length > 0 && st.portalSid
-      ? `${window.location.origin}/reply?sid=${encodeURIComponent(st.portalSid)}`
+      ? `${PORTAL_ORIGIN}/reply?sid=${encodeURIComponent(st.portalSid)}`
       : portalUrl;
 
   useEffect(() => {
@@ -405,7 +408,7 @@ export default function ExportPage() {
       return;
     }
     if (st.portalSid) {
-      fetch('/api/portal', {
+      fetch(`${PORTAL_ORIGIN}/api/portal`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
