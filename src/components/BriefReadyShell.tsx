@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
 import { computeReadiness, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { ReadinessMeter3D } from '@/components/ReadinessMeter3D';
-import { useStepTransition } from '@/components/StepTransitionProvider';
+import { triggerStepTransition } from '@/components/StepCartoonTransition';
 import { verifyEvidence } from '@/lib/briefready/verifier';
 
 interface Props {
@@ -27,7 +27,6 @@ const TABS = [
 export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'NEXT STEP →', children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
-  const { navigateWithBaymax } = useStepTransition();
   const [showReport, setShowReport] = useState(false);
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
@@ -69,7 +68,23 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     const fromIdx = Math.max(0, TABS.findIndex((x) => x.href === pathname));
     setGustIdx(idx);
     setTimeout(() => setGustIdx((cur) => (cur === idx ? null : cur)), 850);
-    navigateWithBaymax(href, fromIdx, idx);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      router.push(href);
+      return;
+    }
+
+    try {
+      router.prefetch(href);
+    } catch {}
+
+    triggerStepTransition({ fromIdx, toIdx: idx, href });
+    setTimeout(() => {
+      router.push(href);
+    }, 580);
   }
 
   return (
