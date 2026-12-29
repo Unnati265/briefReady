@@ -3,6 +3,7 @@
 interface BaymaxProps {
   variant: 'peeking' | 'marching';
   side?: 'left' | 'right';
+  winking?: boolean;
   className?: string;
 }
 
@@ -12,7 +13,7 @@ interface BaymaxProps {
  * - Iconic two black circle eyes connected by a thin black line (no visor/mouth/antenna)
  * - Round chest access port
  */
-export function BaymaxCharacter({ variant, side = 'left', className }: BaymaxProps) {
+export function BaymaxCharacter({ variant, side = 'left', winking = false, className }: BaymaxProps) {
   if (variant === 'marching') {
     return (
       <svg
@@ -150,15 +151,33 @@ export function BaymaxCharacter({ variant, side = 'left', className }: BaymaxPro
         <circle cx="142" cy="118" r="12.5" fill="#111827" />
         <circle cx="138" cy="113" r="3.2" fill="rgba(255,255,255,0.45)" />
 
-        {/* Right Eye (Winks!) — explicit viewBox origin so CSS minifiers & all browsers wink reliably */}
-        <ellipse className="bot-wink-eye" cx="222" cy="118" rx="12.5" ry="12.5" fill="#111827" />
-
-        {/* Cute Wink Sparkle */}
-        <path
-          className="bot-wink-sparkle"
-          d="M248 92 L251 99 L258 102 L251 105 L248 112 L245 105 L238 102 L245 99 Z"
-          fill="#fbbf24"
+        {/* Right Eye (Winks reliably via React state + SVG ry) */}
+        <ellipse
+          cx="222"
+          cy="118"
+          rx="13"
+          ry={winking ? 1.8 : 12.5}
+          fill="#111827"
+          style={{ transition: 'ry 0.14s ease-in-out' }}
         />
+
+        {/* Cute Wink Sparkle + Mini Stars */}
+        <g
+          style={{
+            opacity: winking ? 1 : 0,
+            transition: 'opacity 0.15s ease-in-out',
+          }}
+        >
+          <path
+            d="M248 92 L251 99 L258 102 L251 105 L248 112 L245 105 L238 102 L245 99 Z"
+            fill="#fbbf24"
+          />
+          <path
+            d="M264 78 L266 83 L271 85 L266 87 L264 92 L262 87 L257 85 L262 83 Z"
+            fill="#34d399"
+          />
+          <circle cx="236" cy="84" r="3" fill="#fde68a" />
+        </g>
       </g>
 
       {/* Plump Marshmallow Hand & 4 Curled Fingers gripping the left border FIRST */}
