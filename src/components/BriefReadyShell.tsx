@@ -80,7 +80,7 @@ export function BriefReadyShell({ state, onStateChange, nextHref, nextLabel = 'N
     triggerStepTransition({ fromIdx, toIdx: idx, href });
     setTimeout(() => {
       router.push(href);
-    }, 580);
+    }, 180);
   }
 
   return (

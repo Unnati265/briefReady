@@ -1554,10 +1554,10 @@ main.workspace {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  background: rgba(6, 11, 9, 0.2);
-  backdrop-filter: blur(4px);
+  background: rgba(6, 11, 9, 0.42);
   pointer-events: none;
   overflow: hidden;
+  will-change: opacity;
   animation: botOverlayFade 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1581,12 +1581,13 @@ main.workspace {
   width: clamp(480px, 52vw, 760px);
   height: 92vh;
   overflow: visible;
-  filter: drop-shadow(22px 26px 60px rgba(16, 185, 129, 0.4));
+  transform: translateZ(0);
 }
 
 /* Phase 1: Fingers grip the left edge FIRST (0% -> 20%) and release LAST (82% -> 100%) */
 .bot-grip-hand {
   will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: baymaxFingersGrip 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1601,6 +1602,7 @@ main.workspace {
   transform-box: view-box;
   transform-origin: 12px 192px;
   will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: baymaxBodyPeek 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
