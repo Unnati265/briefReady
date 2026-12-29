@@ -1,6 +1,9 @@
 # BriefReady
 
 ### Messy chats in. Honest briefs out.
+## 🚀 Live Demo
+
+**Try BriefReady:** [https://briefready2.vercel.app/](https://briefready2.vercel.app/)
 
 BriefReady transforms messy WhatsApp, Slack, or email project requests into honest, editable, quote-verified project briefs.
 It helps developers, freelancers, agencies, and clients establish a shared understanding of project requirements before development begins.
