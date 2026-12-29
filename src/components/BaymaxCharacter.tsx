@@ -150,11 +150,8 @@ export function BaymaxCharacter({ variant, side = 'left', className }: BaymaxPro
         <circle cx="142" cy="118" r="12.5" fill="#111827" />
         <circle cx="138" cy="113" r="3.2" fill="rgba(255,255,255,0.45)" />
 
-        {/* Right Eye (Winks!) */}
-        <g className="bot-wink-eye">
-          <circle cx="222" cy="118" r="12.5" fill="#111827" />
-          <circle cx="218" cy="113" r="3.2" fill="rgba(255,255,255,0.45)" />
-        </g>
+        {/* Right Eye (Winks!) — explicit viewBox origin so CSS minifiers & all browsers wink reliably */}
+        <ellipse className="bot-wink-eye" cx="222" cy="118" rx="12.5" ry="12.5" fill="#111827" />
 
         {/* Cute Wink Sparkle */}
         <path

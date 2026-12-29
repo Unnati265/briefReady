@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { QrCode } from 'lucide-react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
@@ -394,13 +395,8 @@ export default function ExportPage() {
         )}`
       : '';
 
-  const qrShortUrl =
-    typeof window !== 'undefined' && st.questions.length > 0 && st.portalSid
-      ? `${window.location.origin}/reply?sid=${encodeURIComponent(st.portalSid)}`
-      : portalUrl;
-
   useEffect(() => {
-    if (!qrShortUrl || !st.questions.length) {
+    if (!portalUrl || !st.questions.length) {
       setQrSvg('');
       return;
     }
@@ -425,10 +421,11 @@ export default function ExportPage() {
         }),
       }).catch(() => {});
     }
-    QRCode.toString(qrShortUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'M' })
+    // Encode the self-contained ?p=... URL directly in the QR so it NEVER expires on serverless hosts like Vercel
+    QRCode.toString(portalUrl, { type: 'svg', width: 220, margin: 2, errorCorrectionLevel: 'L' })
       .then(setQrSvg)
       .catch(() => setQrSvg(''));
-  }, [qrShortUrl, st.portalSid, st.raw, st.questions]);
+  }, [portalUrl, st.portalSid, st.raw, st.questions]);
 
   const finalText =
     `PROJECT BRIEF\nReadiness: ${readiness}% | Verified Sources: 100%\n\n` +
@@ -813,12 +810,12 @@ export default function ExportPage() {
         </div>
       </div>
 
-      {showQr && (
+      {showQr && typeof document !== 'undefined' && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 65,
+            zIndex: 999,
             background: 'rgba(0,0,0,0.82)',
             backdropFilter: 'blur(8px)',
             display: 'flex',
@@ -837,6 +834,7 @@ export default function ExportPage() {
               border: '1px solid var(--green)',
               padding: 22,
               textAlign: 'center',
+              boxShadow: '0 24px 70px rgba(0, 0, 0, 0.85)',
             }}
           >
             <div className="mono" style={{ fontSize: 10, color: 'var(--green)', letterSpacing: '0.12em' }}>
@@ -883,7 +881,8 @@ export default function ExportPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </BriefReadyShell>
   );

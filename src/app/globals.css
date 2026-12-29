@@ -1511,18 +1511,15 @@ html {
 }
 
 main.workspace {
-  will-change: transform, opacity;
-  animation: workspaceFadeIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: workspaceFadeIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes workspaceFadeIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1627,20 +1624,20 @@ main.workspace {
 }
 
 .bot-wink-eye {
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-box: view-box;
+  transform-origin: 222px 118px;
   animation: eyeWink 1.4s ease-in-out forwards;
 }
 
 @keyframes eyeWink {
-  0%, 42% { transform: scaleY(1); }
-  50%, 60% { transform: scaleY(0.08); }
-  68%, 100% { transform: scaleY(1); }
+  0%, 38% { transform: scaleY(1); }
+  48%, 62% { transform: scaleY(0.1); }
+  72%, 100% { transform: scaleY(1); }
 }
 
 .bot-wink-sparkle {
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-box: view-box;
+  transform-origin: 248px 102px;
   animation: sparklePop 1.4s ease-out forwards;
 }
 
