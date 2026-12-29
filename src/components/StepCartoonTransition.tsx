@@ -23,22 +23,35 @@ export function triggerStepTransition(detail: StepTransitionDetail) {
 
 export function GlobalStepTransition() {
   const [active, setActive] = useState<(StepTransitionDetail & { key: number }) | null>(null);
+  const [winking, setWinking] = useState(false);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let endTimer: ReturnType<typeof setTimeout> | null = null;
+    let winkOnTimer: ReturnType<typeof setTimeout> | null = null;
+    let winkOffTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearTimers = () => {
+      if (endTimer) clearTimeout(endTimer);
+      if (winkOnTimer) clearTimeout(winkOnTimer);
+      if (winkOffTimer) clearTimeout(winkOffTimer);
+    };
+
     const onTrigger = (ev: Event) => {
       const detail = (ev as CustomEvent<StepTransitionDetail>).detail;
       if (!detail?.href) return;
-      if (timer) clearTimeout(timer);
+      clearTimers();
+      setWinking(false);
       setActive({ ...detail, key: Date.now() });
-      timer = setTimeout(() => {
+      winkOnTimer = setTimeout(() => setWinking(true), 460);
+      winkOffTimer = setTimeout(() => setWinking(false), 960);
+      endTimer = setTimeout(() => {
         setActive(null);
       }, 1420);
     };
 
     window.addEventListener('briefready:step-transition', onTrigger);
     return () => {
-      if (timer) clearTimeout(timer);
+      clearTimers();
       window.removeEventListener('briefready:step-transition', onTrigger);
     };
   }, []);
@@ -51,7 +64,7 @@ export function GlobalStepTransition() {
   return (
     <div key={active.key} className="step-cartoon-overlay" role="status" aria-live="polite">
       <div className={`bot-sneak-wrap ${isForward ? 'is-fwd' : 'is-back'}`}>
-        <BaymaxCharacter variant="peeking" className="bot-wink-svg" />
+        <BaymaxCharacter variant="peeking" winking={winking} className="bot-wink-svg" />
         <span className="bot-sweep-pill mono">{label}</span>
       </div>
     </div>
