@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
 import { analyzeViaBackend, EMPTY_STATE, loadState, saveState, type BriefReadyState } from '@/lib/briefready/clientStore';
 import { analyzeClientRisk, formatQuestionsWithTone, type ReplyTone } from '@/lib/briefready/riskProfiler';
+import { computeScopeRadar } from '@/lib/briefready/scopeRadar';
+import { buildHonestMilestones } from '@/lib/briefready/milestones';
+import { translateToDevSpec } from '@/lib/briefready/dualTranslator';
 
 export default function BriefPage() {
   const [st, setSt] = useState<BriefReadyState>(EMPTY_STATE);
@@ -11,6 +14,7 @@ export default function BriefPage() {
   const [copiedWa, setCopiedWa] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
   const [toneOverride, setToneOverride] = useState<ReplyTone | null>(null);
+  const [specMode, setSpecMode] = useState<'CLIENT' | 'DEV'>('CLIENT');
   const risk = analyzeClientRisk(st.raw, st.items, st.alarms);
   const activeTone: ReplyTone = toneOverride ?? risk.recommendedTone;
 
@@ -57,6 +61,8 @@ export default function BriefPage() {
   const missingRows = st.briefLines
     .map((ln, idx) => ({ ln, idx }))
     .filter(({ ln }) => ln.tag === 'TO BE CONFIRMED');
+  const radar = computeScopeRadar(st.raw, st.items, st.briefLines);
+  const milestones = buildHonestMilestones(st.items, st.briefLines, radar);
 
   return (
     <BriefReadyShell state={st} onStateChange={setSt} nextHref="/export" nextLabel="NEXT: CLIENT REPLY →">
@@ -66,6 +72,22 @@ export default function BriefPage() {
             <div>
               <div className="pane-kicker">STEP 03 // YOUR PROJECT BRIEF</div>
               <div className="pane-title">Click Any Line to Edit</div>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['CLIENT', 'DEV'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className="preset-chip"
+                  style={{
+                    borderColor: specMode === m ? 'var(--green)' : 'var(--line)',
+                    color: specMode === m ? 'var(--green)' : 'var(--muted)',
+                  }}
+                  onClick={() => setSpecMode(m)}
+                >
+                  {m === 'CLIENT' ? 'CLIENT VIEW' : 'DEV SPEC'}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -138,19 +160,32 @@ export default function BriefPage() {
                 {confirmedRows.length === 0 ? (
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>Nothing confirmed yet.</div>
                 ) : (
-                  confirmedRows.map(({ ln, idx }) => (
-                    <div key={idx} className="brief-row" style={{ borderLeft: '3px solid var(--green)' }}>
-                      <div className="brief-row-top">
-                        <span style={{ color: 'var(--text)', fontWeight: 500 }}>{ln.title}</span>
-                        <span className="badge b-conf">{ln.tag}</span>
+                  confirmedRows.map(({ ln, idx }) => {
+                    const dev = specMode === 'DEV' ? translateToDevSpec(ln.title, ln.value) : null;
+                    return (
+                      <div key={idx} className="brief-row" style={{ borderLeft: '3px solid var(--green)' }}>
+                        <div className="brief-row-top">
+                          <span style={{ color: 'var(--text)', fontWeight: 500 }}>{ln.title}</span>
+                          <span className="badge b-conf">{ln.tag}</span>
+                        </div>
+                        <input
+                          value={ln.value}
+                          onChange={(e) => updateLine(idx, e.target.value)}
+                          placeholder="Type to edit..."
+                        />
+                        {dev && (
+                          <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--line)', fontSize: 11, color: '#a7f3d0' }}>
+                            <div>{dev.devSpec}</div>
+                            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
+                              {dev.stackHints.map((h) => (
+                                <span key={h} className="badge b-conf" style={{ fontSize: 8.5 }}>{h}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <input
-                        value={ln.value}
-                        onChange={(e) => updateLine(idx, e.target.value)}
-                        placeholder="Type to edit..."
-                      />
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -266,6 +301,59 @@ export default function BriefPage() {
               </div>
             </div>
           ))}
+
+          {/* Honest Milestone & Timeline Range Estimator */}
+          <div
+            style={{
+              marginTop: 18,
+              border: '1px solid var(--line)',
+              background: 'rgba(16, 185, 129, 0.05)',
+              padding: '12px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--green)', letterSpacing: '0.1em' }}>
+                HONEST MILESTONE &amp; TIMELINE RANGE
+              </span>
+              <span className="badge b-conf">
+                {milestones.totalDaysMin}–{milestones.totalDaysMax} DAYS TOTAL
+              </span>
+            </div>
+            <div className="mono" style={{ fontSize: 10.5, color: milestones.openGapCount > 0 ? 'var(--amber)' : 'var(--green)' }}>
+              {milestones.claritySavingsNote}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+              {milestones.phases.map((ph) => (
+                <div
+                  key={ph.phase}
+                  style={{
+                    border: '1px solid var(--line)',
+                    background: 'rgba(0,0,0,0.28)',
+                    padding: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--green)' }}>{ph.phase}</span>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--text)' }}>
+                      {ph.daysMin}–{ph.daysMax}d
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>{ph.title}</div>
+                  <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: 'var(--muted)', lineHeight: 1.45 }}>
+                    {ph.deliverables.map((d, dIdx) => (
+                      <li key={dIdx}>{d}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </BriefReadyShell>

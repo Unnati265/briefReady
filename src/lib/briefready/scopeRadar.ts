@@ -51,7 +51,7 @@ export function computeScopeRadar(
   const warnings: string[] = [];
   const isRush = /\b(48\s*hours?|2\s*days?|3\s*days?|asap|quickly|jaldi|fatafat|within\s+1\s+week)\b/i.test(combined);
   const isHeavyScope = totalDays >= 6;
-  const isLowBudget = /(?:[₹]\s*[1-9]\d{2,3}\b|\b(?:rs\.?|inr)\s*[1-9]\d{2,3}\b|[$]\s*[1-9]\d{1,2}\b|\bsasta\b|\bkam\s+budget\b|\bstarter\s*\/\s*lean\b)/i.test(combined);
+  const isLowBudget = /(?:[₹]\s*[1-9](?:,\d{3}|\d{2,3})(?![,\d])|\b(?:rs\.?|inr)\s*[1-9](?:,\d{3}|\d{2,3})(?![,\d])|[$]\s*[1-9]\d{1,2}(?![,\d])|\bsasta\b|\bkam\s+budget\b|\bstarter\s*\/\s*lean\b)/i.test(combined);
 
   if (isRush && isHeavyScope) {
     warnings.push(

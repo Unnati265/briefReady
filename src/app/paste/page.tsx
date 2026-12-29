@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileAudio, ImagePlus, Mic, Square, Upload } from 'lucide-react';
+import { FileAudio, ImagePlus, Link2, Mic, Square, Upload } from 'lucide-react';
 import { BriefReadyShell } from '@/components/BriefReadyShell';
+import { DifficultClientSimulator } from '@/components/DifficultClientSimulator';
 import {
   analyzeInstantPreview,
   analyzeViaBackend,
@@ -11,8 +12,10 @@ import {
   loadState,
   maskPIIPreview,
   PRESETS,
+  saveState,
   type BriefReadyState,
 } from '@/lib/briefready/clientStore';
+import type { DeconstructUrlResponse } from '@/app/api/deconstruct-url/route';
 
 export default function PastePage() {
   const router = useRouter();
@@ -23,6 +26,10 @@ export default function PastePage() {
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const [dragTarget, setDragTarget] = useState<'screenshot' | 'voice_upload' | null>(null);
+  const [refUrlInput, setRefUrlInput] = useState('');
+  const [deconstructing, setDeconstructing] = useState(false);
+  const [deconstructed, setDeconstructed] = useState<DeconstructUrlResponse | null>(null);
+  const [selectedRefFeatures, setSelectedRefFeatures] = useState<Record<string, boolean>>({});
   const reqSeq = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
@@ -34,10 +41,60 @@ export default function PastePage() {
   useEffect(() => {
     const cur = loadState();
     setSt(cur);
+    if (cur.referenceWebsites) setRefUrlInput(cur.referenceWebsites);
     if (cur.raw && cur.items.length === 0) {
       analyzeViaBackend(cur.raw).then(setSt).catch(() => {});
     }
   }, []);
+
+  async function handleDeconstructUrl() {
+    const target = refUrlInput.trim();
+    if (!target) return;
+    setDeconstructing(true);
+    try {
+      const res = await fetch('/api/deconstruct-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setIntakeStatus({ ok: false, msg: data?.error || 'Could not analyze reference URL.' });
+        return;
+      }
+      setDeconstructed(data as DeconstructUrlResponse);
+      const defaults: Record<string, boolean> = {};
+      (data.features || []).forEach((f: { id: string }) => {
+        defaults[f.id] = true;
+      });
+      setSelectedRefFeatures(defaults);
+      setIntakeStatus({
+        ok: true,
+        msg: `DECONSTRUCTED ${data.domain.toUpperCase()} (${data.features.length} UX PATTERNS EXTRACTED)`,
+      });
+    } catch {
+      setIntakeStatus({ ok: false, msg: 'Reference URL analyzer unreachable.' });
+    } finally {
+      setDeconstructing(false);
+    }
+  }
+
+  function applyDeconstructedFeatures() {
+    if (!deconstructed) return;
+    const chosen = deconstructed.features.filter((f) => selectedRefFeatures[f.id]);
+    if (chosen.length === 0) return;
+    const additions = chosen.map((f) => f.label).join(', ');
+    const line = `Reference site ${deconstructed.domain}: include ${additions}.`;
+    const nextRaw = st.raw.trim() ? `${st.raw.trim()}\n${line}` : line;
+    const nextRefs = st.referenceWebsites?.includes(deconstructed.url)
+      ? st.referenceWebsites
+      : [st.referenceWebsites?.trim(), deconstructed.url].filter(Boolean).join(', ');
+    const updated = { ...analyzeInstantPreview(nextRaw), referenceWebsites: nextRefs };
+    saveState(updated);
+    setSt(updated);
+    handleTextChange(nextRaw, true);
+    setIntakeStatus({ ok: true, msg: `ADDED ${chosen.length} VERIFIED PATTERNS FROM ${deconstructed.domain.toUpperCase()}` });
+  }
 
   function handleTextChange(val: string, immediateAi = false) {
     const id = ++reqSeq.current;
@@ -237,6 +294,21 @@ export default function PastePage() {
             </button>
           </div>
 
+          <DifficultClientSimulator
+            onInjectMessage={(msg, wave) => {
+              handleTextChange(msg, true);
+              if (wave > 0) {
+                setIntakeStatus({
+                  ok: true,
+                  msg: `SIMULATOR WAVE ${wave}/3 INJECTED — CHECK READINESS & VERIFIER`,
+                });
+              } else {
+                setIntakeStatus(null);
+              }
+            }}
+            onJumpScopeRadar={() => router.push('/final')}
+          />
+
           {/* Multimodal Intake: Drag & Drop Screenshot OCR, Voice Note & Live Record */}
           <div
             style={{
@@ -392,6 +464,86 @@ export default function PastePage() {
               {intakeStatus.msg}
             </div>
           )}
+
+          {/* Smart Reference-URL Deconstructor */}
+          <div
+            style={{
+              marginTop: 12,
+              padding: '12px',
+              border: '1px solid var(--line)',
+              background: 'rgba(16, 185, 129, 0.04)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div className="mono" style={{ fontSize: 10, color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Link2 size={12} />
+              <span>SMART REFERENCE-URL DECONSTRUCTOR</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="brief-edit"
+                style={{ flex: 1, minWidth: 200, fontSize: 12 }}
+                value={refUrlInput}
+                onChange={(e) => setRefUrlInput(e.target.value)}
+                placeholder="Paste reference site (e.g. zara.com, stripe.com, airbnb.com)"
+              />
+              <button
+                type="button"
+                className="btn-line"
+                onClick={handleDeconstructUrl}
+                disabled={deconstructing || !refUrlInput.trim()}
+              >
+                {deconstructing ? 'ANALYZING URL...' : 'AI DECONSTRUCT URL'}
+              </button>
+            </div>
+            {deconstructed && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>
+                  {deconstructed.pageTitle} — Pick concrete patterns to add to brief:
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 6 }}>
+                  {deconstructed.features.map((f) => {
+                    const checked = !!selectedRefFeatures[f.id];
+                    return (
+                      <label
+                        key={f.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          padding: '8px',
+                          border: checked ? '1px solid var(--green)' : '1px solid var(--line)',
+                          background: checked ? 'rgba(16, 185, 129, 0.1)' : 'rgba(0,0,0,0.2)',
+                          cursor: 'pointer',
+                          fontSize: 11.5,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setSelectedRefFeatures((prev) => ({ ...prev, [f.id]: e.target.checked }))
+                          }
+                        />
+                        <div>
+                          <div style={{ fontWeight: 600, color: 'var(--text)' }}>{f.label}</div>
+                          <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{f.detail}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn-solid" style={{ padding: '7px 12px', fontSize: 10.5 }} onClick={applyDeconstructedFeatures}>
+                    ADD SELECTED TO BRIEF
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
             <button className="btn-solid" type="button" onClick={handleRunVerify} disabled={running}>

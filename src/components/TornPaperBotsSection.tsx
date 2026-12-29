@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { BaymaxCharacter } from '@/components/BaymaxCharacter';
 
 function DancingBot({
-  src,
   joined,
   progress,
   side,
 }: {
-  src: string;
   joined: boolean;
   progress: number;
   side: 'left' | 'right';
@@ -25,32 +24,18 @@ function DancingBot({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        width: 118,
-        height: 118,
+        width: 122,
+        height: 134,
         flexShrink: 0,
         transformOrigin: '50% 92%',
         transform: `translateX(${marchX.toFixed(1)}px) rotate(${marchTilt.toFixed(1)}deg)`,
         transition: 'transform 0.06s linear',
+        filter: joined
+          ? 'drop-shadow(0 12px 24px rgba(16, 185, 129, 0.35))'
+          : 'drop-shadow(0 10px 20px rgba(0, 0, 0, 0.5))',
       }}
     >
-      <img
-        src={src}
-        alt=""
-        aria-hidden="true"
-        width={116}
-        height={116}
-        style={{
-          width: 116,
-          height: 116,
-          objectFit: 'contain',
-          transform: side === 'right' ? 'scaleX(-1)' : undefined,
-          filter: joined
-            ? 'drop-shadow(0 10px 22px rgba(16, 185, 129, 0.42))'
-            : 'drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55))',
-          userSelect: 'none',
-          pointerEvents: 'none',
-        }}
-      />
+      <BaymaxCharacter variant="marching" side={side} />
     </div>
   );
 }
@@ -105,7 +90,7 @@ export function TornPaperBotsSection() {
           flexWrap: 'wrap',
         }}
       >
-        <DancingBot src="/crew/cite.png" joined={joined} progress={progress} side="left" />
+        <DancingBot joined={joined} progress={progress} side="left" />
 
         {/* Two Torn Paper Halves that slide together on scroll */}
         <div
@@ -176,7 +161,7 @@ export function TornPaperBotsSection() {
           </div>
         </div>
 
-        <DancingBot src="/crew/relay.png" joined={joined} progress={progress} side="right" />
+        <DancingBot joined={joined} progress={progress} side="right" />
       </div>
     </section>
   );
