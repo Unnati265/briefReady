@@ -4,12 +4,17 @@
 
 BriefReady transforms messy WhatsApp, Slack, or email project requests into honest, editable, quote-verified project briefs.
 It helps developers, freelancers, agencies, and clients establish a shared understanding of project requirements before development begins.
+
 Instead of guessing what a client means, BriefReady:
 
 *Extracts confirmed requirements using exact quotes from the original message.
+
 *Identifies vague statements and presents three possible interpretations.
+
 *Detects missing information and marks it as To be confirmed.
+
 *Converts unresolved decisions into simple A/B/C questions.
+
 *Produces a structured, client-ready project brief.
 
 > **Core Guardrail:** BriefReady treats AI (**Gemini 3.5 Flash-Lite**) as a quote extractor, never an author. A strict **UTF-16 Exact-Substring Verifier** rejects any quote not found word-for-word in the original message, making invented facts structurally impossible.
